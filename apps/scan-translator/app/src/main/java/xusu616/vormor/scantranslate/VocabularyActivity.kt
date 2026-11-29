@@ -3,6 +3,7 @@ package xusu616.vormor.scantranslate
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
+import android.content.ActivityNotFoundException
 import android.database.sqlite.SQLiteException
 import android.os.Bundle
 import android.os.Handler
@@ -19,13 +20,17 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ListView
 import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import java.text.DateFormat
+import java.io.IOException
 import java.util.Date
 import java.util.concurrent.Executors
 import xusu616.vormor.scantranslate.vocab.VocabEntry
 import xusu616.vormor.scantranslate.vocab.VocabStore
+import xusu616.vormor.scantranslate.vocab.VocabularyExportFiles
+import xusu616.vormor.scantranslate.vocab.VocabularyExportScope
 
 class VocabularyActivity : WorkspaceActivity() {
     private lateinit var store: VocabStore
@@ -35,6 +40,10 @@ class VocabularyActivity : WorkspaceActivity() {
     private lateinit var meaningView: TextView
     private lateinit var scheduleView: TextView
     private lateinit var deleteButton: Button
+    private lateinit var exportButton: Button
+    private var exportDialog: AlertDialog? = null
+    private var resumed = false
+    private var pendingShare: Pair<Intent, Int>? = null
     private val databaseExecutor = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
     private var active = true
@@ -61,6 +70,8 @@ class VocabularyActivity : WorkspaceActivity() {
         top.addView(Ui.button(this, "词库").apply {
             setOnClickListener { startActivity(Intent(this@VocabularyActivity, VocabularyLibrariesActivity::class.java)) }
         }, LinearLayout.LayoutParams(d(64), d(38)).apply { leftMargin = d(6) })
+        exportButton = Ui.button(this, "导出").apply { setOnClickListener { showExportDialog() } }
+        top.addView(exportButton, LinearLayout.LayoutParams(d(64), d(38)).apply { leftMargin = d(6) })
         top.addView(Ui.button(this, "复习").apply { setOnClickListener { startActivity(Intent(this@VocabularyActivity, StudyActivity::class.java)) } }, LinearLayout.LayoutParams(d(64), d(38)).apply { leftMargin = d(6) })
         root.addView(top)
         val body = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -112,7 +123,11 @@ class VocabularyActivity : WorkspaceActivity() {
         }
     }
 
-    override fun onResume() { super.onResume(); Ui.applyOrientation(this); Ui.immersive(this); loadWords() }
+    override fun onResume() {
+        super.onResume(); resumed = true; Ui.applyOrientation(this); Ui.immersive(this); loadWords()
+        openPendingShare()
+    }
+    override fun onPause() { resumed = false; super.onPause() }
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) Ui.immersive(this) }
 
     private fun loadWords() {
@@ -211,6 +226,91 @@ class VocabularyActivity : WorkspaceActivity() {
         }
     }
 
+    private fun showExportDialog() {
+        if (exportDialog?.isShowing == true) return
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(Ui.dp(context, 16), 0, Ui.dp(context, 16), 0)
+        }
+        val row = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        row.addView(Ui.text(this, "词语范围", 15f), LinearLayout.LayoutParams(Ui.dp(this, 96), -2))
+        val scope = Spinner(this).apply {
+            adapter = ArrayAdapter(this@VocabularyActivity, android.R.layout.simple_spinner_dropdown_item,
+                VocabularyExportScope.entries.map { it.label })
+            contentDescription = "导出词语范围"
+        }
+        row.addView(scope, LinearLayout.LayoutParams(0, Ui.dp(this, 44), 1f))
+        content.addView(row)
+        content.addView(Ui.text(this, "UTF-8 TXT：单词与释义，覆盖整本词典。", 13f))
+        val status = Ui.text(this, "保存到 Download，或通过蓝牙 / 分享发送给手机。", 13f)
+        content.addView(status, LinearLayout.LayoutParams(-1, -2).apply { topMargin = Ui.dp(this@VocabularyActivity, 4) })
+        val dialog = Ui.showDialog(AlertDialog.Builder(this).setTitle("导出词表")
+            .setView(ScrollView(this).apply { addView(content) })
+            .setPositiveButton("存到 Download", null).setNeutralButton("蓝牙 / 分享", null)
+            .setNegativeButton("取消", null))
+        exportDialog = dialog
+        dialog.setOnDismissListener { exportDialog = null; Ui.immersive(this) }
+        fun setBusy(busy: Boolean) {
+            exportButton.isEnabled = !busy
+            scope.isEnabled = !busy
+            dialog.setCancelable(!busy)
+            for (button in listOf(AlertDialog.BUTTON_POSITIVE, AlertDialog.BUTTON_NEUTRAL, AlertDialog.BUTTON_NEGATIVE)) {
+                dialog.getButton(button).isEnabled = !busy
+            }
+        }
+        fun failure(message: String) {
+            handler.post { if (active) { setBusy(false); status.text = message } }
+        }
+        fun export(saveToDownloads: Boolean) {
+            val selection = VocabularyExportScope.entries[scope.selectedItemPosition]
+            setBusy(true)
+            status.text = "正在导出${selection.label}…"
+            databaseExecutor.execute {
+                try {
+                    val files = VocabularyExportFiles(applicationContext)
+                    val prepared = files.prepare(selection) { writer -> store.exportTo(writer, selection) }
+                    if (prepared == null) {
+                        handler.post { if (active) { setBusy(false); status.text = "这个范围还没有词语，可切换范围。" } }
+                        return@execute
+                    }
+                    val share = if (saveToDownloads) {
+                        files.saveToDownloads(prepared)
+                        null
+                    } else files.shareIntent(prepared)
+                    handler.post { if (active) {
+                        setBusy(false)
+                        dialog.dismiss()
+                        if (share == null) {
+                            Toast.makeText(this, "已导出 ${prepared.wordCount} 词：Download/${prepared.file.name}", Toast.LENGTH_LONG).show()
+                        } else {
+                            pendingShare = share to prepared.wordCount
+                            openPendingShare()
+                        }
+                    } }
+                } catch (_: SQLiteException) {
+                    failure("词库读取失败，请检查存储空间后重试。")
+                } catch (_: IOException) {
+                    failure("导出文件保存失败，请检查可用空间后重试。")
+                } catch (_: SecurityException) {
+                    failure("系统拒绝了导出文件的访问，请检查下载或分享应用是否可用。")
+                }
+            }
+        }
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { export(true) }
+        dialog.getButton(AlertDialog.BUTTON_NEUTRAL).setOnClickListener { export(false) }
+    }
+
+    private fun openPendingShare() {
+        if (!resumed) return
+        val share = pendingShare ?: return
+        pendingShare = null
+        try {
+            startActivity(Intent.createChooser(share.first, "发送 ${share.second} 词：选择蓝牙或其他应用"))
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(this, "系统没有可用的文件分享应用，可先存到 Download。", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun <T> runDatabase(action: () -> T, onFailure: () -> Unit = {}, onSuccess: (T) -> Unit) {
         databaseExecutor.execute {
             try {
@@ -226,7 +326,7 @@ class VocabularyActivity : WorkspaceActivity() {
     }
 
     override fun onDestroy() {
-        active = false; handler.removeCallbacksAndMessages(null)
+        active = false; exportDialog?.dismiss(); handler.removeCallbacksAndMessages(null)
         databaseExecutor.execute { store.close() }; databaseExecutor.shutdown()
         super.onDestroy()
     }

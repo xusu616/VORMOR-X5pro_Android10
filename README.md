@@ -10,7 +10,7 @@
 
 设置使用独立菜单图标，按“翻译/API、OCR、扫描、界面”分为四组；顶部按钮跳转章节，底部沿屏幕长轴的滑条控制页面滚动。主界面侧栏移除设置，只保留“收起、扫描、图片、停用／待命”四个等高按钮；图片页的五个操作按钮和拍照页的三个按钮也均分可用高度。
 
-译笔 0.3.2 发布标签为 `scan-translator-v0.3.2`，新增词库开关、深色模式与同源语音密钥复用，并修复 DeepSeek 流式 WAV 播放。发布页为 [GitHub](https://github.com/xusu616/VORMOR-X5pro_Android10/releases/tag/scan-translator-v0.3.2) 和 [GitLab](https://gitlab.com/xusu616/VORMOR-X5pro/-/releases/scan-translator-v0.3.2)。应用内更新的双源选择、下载校验和安装流程见 [更新说明](apps/scan-translator/docs/UPDATES.md)。
+译笔 0.3.3 发布标签为 `scan-translator-v0.3.3`，“我的词典”新增按复习／遗忘记录导出 TXT、Download 保存及系统蓝牙分享，增加考研词表获取工具。本机导入后共 5,935 词，已有词义和复习评分保留；修复 Android 10 导出及更新文件 Provider 的组件冲突。发布页为 [GitHub](https://github.com/xusu616/VORMOR-X5pro_Android10/releases/tag/scan-translator-v0.3.3) 和 [GitLab](https://gitlab.com/xusu616/VORMOR-X5pro/-/releases/scan-translator-v0.3.3)。应用内更新的双源选择、下载校验和安装流程见 [更新说明](apps/scan-translator/docs/UPDATES.md)。
 
 SD p3 上的中英量化 TTS 模型已完成 ARMv7 实机短句合成：probe 耗时 **136894 ms**，采样峰值内存 **261.7 MiB**，输出 **1987 ms 的 PCM16 / 44100 Hz WAV**。这次合成约需 2 分 17 秒，明显较慢；未试听，不宣称实际发音质量已通过。使用路径为“背单词 → 发音设置 → 使用已安装的本地模型”，确认模型栏和音色后保存；无需 API 密钥，网络语音仍可选。详见 [发音说明](apps/scan-translator/docs/SPEECH.md) 与 [模型来源及无损部署](apps/scan-translator/docs/LOCAL-TTS-MODEL.md)。
 

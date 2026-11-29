@@ -35,7 +35,8 @@ object VocabularyImportParser {
                 else -> {
                     cursor.skipWhitespace()
                     if (cursor.peek() == '{'.code || cursor.peek() == '['.code) JsonParser(cursor).parse(title)
-                    else cursor.fail("请选择 .json、.csv 或 .tsv 文件")
+                    else if (name.substringAfterLast('.', "").lowercase(Locale.ROOT) == "txt") parseDelimited(cursor, '\t', title)
+                    else cursor.fail("请选择 .json、.csv、.tsv 或 .txt 文件")
                 }
             }
         } catch (failure: CharacterCodingException) {

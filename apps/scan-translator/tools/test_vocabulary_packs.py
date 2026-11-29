@@ -135,6 +135,7 @@ class VocabularyPackTests(unittest.TestCase):
             content = b"fixture"
             (output / "fixture.txt").write_bytes(content)
             manifest = {"repository": fetcher.REPOSITORY, "commit": "a" * 40,
+                        "packs": [{"path": "packs/" + filename} for filename, _, _ in fetcher.PACKS],
                         "inventory": [{"path": "fixture.txt", "bytes": len(content),
                                        "sha256": hashlib.sha256(content).hexdigest()}]}
             (output / "provenance.json").write_bytes(fetcher.json_bytes(manifest))
@@ -202,9 +203,9 @@ class VocabularyPackTests(unittest.TestCase):
             with patch.object(fetcher, "read_http", side_effect=request):
                 manifest = fetcher.fetch_packs(output, commit)
             self.assertEqual(commit, manifest["commit"])
-            self.assertEqual(5, len(manifest["packs"]))
+            self.assertEqual(6, len(manifest["packs"]))
             self.assertFalse(manifest["redistributionAllowedByThisAudit"])
-            self.assertEqual(12, len(manifest["sources"]))
+            self.assertEqual(13, len(manifest["sources"]))
             self.assertEqual(8, manifest["packs"][0]["words"])
             self.assertEqual(8, manifest["packs"][0]["questions"])
             for pack in manifest["packs"]:
@@ -213,6 +214,39 @@ class VocabularyPackTests(unittest.TestCase):
             with patch.object(fetcher, "read_http") as network:
                 self.assertEqual(manifest, fetcher.fetch_packs(output, commit))
                 network.assert_not_called()
+
+    def test_postgraduate_pack_is_selected_from_pinned_book_id(self):
+        packs = fetcher.selected_packs(["postgraduate.json"])
+        self.assertEqual((("postgraduate.json", "考研英语 · KaoYan_2", ("KaoYan_2",)),), packs)
+        tree = {"truncated": False, "tree": [
+            {"type": "blob", "path": "book/1521164654696_KaoYan_2.zip"},
+            {"type": "blob", "path": "book/1521164658897_KaoYan_3.zip"}]}
+        self.assertEqual({"KaoYan_2"}, set(fetcher.select_books(tree, packs)))
+
+    def test_unknown_or_empty_selection_stops_without_network(self):
+        for selected in ([], ["unknown.json"]):
+            with self.subTest(selected=selected), tempfile.TemporaryDirectory() as temporary:
+                with patch.object(fetcher, "read_http") as network:
+                    with self.assertRaisesRegex(ValueError, "known pack"):
+                        fetcher.fetch_packs(Path(temporary), pack_filenames=selected)
+                    network.assert_not_called()
+
+    def test_existing_five_pack_output_does_not_claim_to_contain_postgraduate(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary)
+            content = b"fixture"
+            (output / "fixture.txt").write_bytes(content)
+            manifest = {"repository": fetcher.REPOSITORY, "commit": "a" * 40,
+                        "packs": [{"path": "packs/cet4.json"}],
+                        "inventory": [{"path": "fixture.txt", "bytes": len(content),
+                                       "sha256": hashlib.sha256(content).hexdigest()}]}
+            (output / "provenance.json").write_bytes(fetcher.json_bytes(manifest))
+            with patch.object(fetcher, "read_http") as network:
+                with self.assertRaisesRegex(ValueError, "choose a new directory"):
+                    fetcher.fetch_packs(output, pack_filenames=["postgraduate.json"])
+                network.assert_not_called()
+            self.assertEqual(content, (output / "fixture.txt").read_bytes())
+            self.assertEqual(manifest, fetcher.parse_json((output / "provenance.json").read_bytes()))
 
     def test_wrong_downloaded_blob_stops_before_pack_publication(self):
         entry = {"path": "json/CET4_2.json", "type": "blob", "mode": "100644", "size": 4,

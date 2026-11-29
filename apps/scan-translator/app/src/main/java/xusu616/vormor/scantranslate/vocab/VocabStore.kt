@@ -6,6 +6,7 @@ import android.database.Cursor
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import org.json.JSONArray
+import java.io.Writer
 import java.security.MessageDigest
 import java.util.Locale
 
@@ -277,6 +278,15 @@ class VocabStore(context: Context) : SQLiteOpenHelper(context.applicationContext
             "instr(word_key, ?) > 0 OR instr(meaning, ?) > 0",
             arrayOf(text.lowercase(Locale.ROOT), text)
         )
+    }
+
+    /** One ordered read cursor keeps the export independent from search and library switches. */
+    fun exportTo(writer: Writer, scope: VocabularyExportScope): Int = readableDatabase.query(
+        "vocabulary", null, scope.sqlSelection, null, null, null, "word_key, _id"
+    ).use { cursor ->
+        VocabularyExport.write(writer, sequence {
+            while (cursor.moveToNext()) yield(cursor.entry())
+        })
     }
 
     fun get(id: Long): VocabEntry? = queryEntries(readableDatabase, "_id = ?", arrayOf(id.toString())).firstOrNull()

@@ -30,6 +30,7 @@ PACKS = (
     ("senior-high.json", "高中 · GaoZhong_2", ("GaoZhong_2",)),
     ("cet4.json", "大学英语四级 · CET4_2", ("CET4_2",)),
     ("cet6.json", "大学英语六级 · CET6_2", ("CET6_2",)),
+    ("postgraduate.json", "考研英语 · KaoYan_2", ("KaoYan_2",)),
 )
 
 
@@ -230,11 +231,21 @@ def write_new(path, data):
         sink.write(data)
 
 
-def select_books(tree):
+def selected_packs(pack_filenames=None):
+    if pack_filenames is None:
+        return PACKS
+    requested = set(pack_filenames)
+    known = {filename for filename, _, _ in PACKS}
+    if not requested or not requested <= known:
+        raise ValueError("Select at least one known pack filename")
+    return tuple(pack for pack in PACKS if pack[0] in requested)
+
+
+def select_books(tree, packs=PACKS):
     if not isinstance(tree, dict) or tree.get("truncated") is not False or not isinstance(tree.get("tree"), list):
         raise ValueError("GitHub tree is incomplete; no source files were selected")
     selected = {}
-    for _, _, book_ids in PACKS:
+    for _, _, book_ids in packs:
         for book_id in book_ids:
             matches = [entry for entry in tree["tree"] if entry.get("type") == "blob"
                        and PurePosixPath(entry.get("path", "")).parent == PurePosixPath("book")
@@ -304,13 +315,20 @@ def verify_existing(output, commit=None):
     return manifest
 
 
-def fetch_packs(output, commit=None, proxy=None):
+def fetch_packs(output, commit=None, proxy=None, pack_filenames=None):
+    packs_to_build = selected_packs(pack_filenames)
     output = output.absolute()
     if any(is_link(path) for path in (output, *output.parents)):
         raise ValueError("Output path must not traverse a symlink or junction")
     output.mkdir(parents=True, exist_ok=True)
     if (output / "provenance.json").exists():
-        return verify_existing(output, commit)
+        manifest = verify_existing(output, commit)
+        present = {pack["path"] for pack in manifest.get("packs", [])}
+        missing = {"packs/" + filename for filename, _, _ in packs_to_build} - present
+        if missing:
+            raise ValueError("Output does not contain the requested packs; choose a new directory: " +
+                             ", ".join(sorted(missing)))
+        return manifest
     # Interrupted downloads are retained in named staging directories. An
     # explicit later invocation may create a new stage, never replace the old.
     unexpected = [path for path in output.iterdir() if not path.name.startswith(".vocabulary-stage-")]
@@ -337,7 +355,7 @@ def fetch_packs(output, commit=None, proxy=None):
     if not re.fullmatch(r"[0-9a-f]{40}", resolved_commit) or commit and resolved_commit != commit:
         raise ValueError("GitHub did not resolve the requested exact commit")
     tree = api("/git/trees/" + resolved_commit + "?recursive=1", "tree.json")
-    selected = select_books(tree)
+    selected = select_books(tree, packs_to_build)
     sources = []
     converted_books = {}
     for book_id, entry in selected.items():
@@ -358,7 +376,7 @@ def fetch_packs(output, commit=None, proxy=None):
             _, provenance = download_blob(opener, resolved_commit, entry, stage)
             licensing.append(provenance)
     packs = []
-    for filename, title, book_ids in PACKS:
+    for filename, title, book_ids in packs_to_build:
         pack = build_pack(title, [converted_books[book_id] for book_id in book_ids])
         data = json_bytes(pack)
         write_new(stage / "packs" / filename, data)
@@ -398,10 +416,12 @@ def main():
     parser.add_argument("--output", type=Path, required=True, help="Dedicated host directory; existing data is never replaced")
     parser.add_argument("--commit", default=PINNED_COMMIT, help="Exact kajweb/dict commit; defaults to the audited pinned SHA")
     parser.add_argument("--proxy", help="Optional explicitly selected HTTP(S) proxy URL without credentials")
+    parser.add_argument("--pack", action="append", choices=[pack[0] for pack in PACKS],
+                        help="Download only this pack; repeat to select several. Default: all packs")
     args = parser.parse_args()
     if args.commit and not re.fullmatch(r"[0-9a-f]{40}", args.commit):
         parser.error("--commit must be a full lowercase 40-character SHA")
-    manifest = fetch_packs(args.output, args.commit, args.proxy)
+    manifest = fetch_packs(args.output, args.commit, args.proxy, args.pack)
     print("Pinned source commit: " + manifest["commit"])
     for pack in manifest["packs"]:
         print(f"{pack['path']}: {pack['words']} words / {pack['questions']} explicit source questions / {pack['bytes']} bytes")

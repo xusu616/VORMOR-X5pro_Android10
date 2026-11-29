@@ -12,8 +12,8 @@ android {
             'xusu616.vormor.scantranslate.validation' : 'xusu616.vormor.scantranslate'
         minSdk 29
         targetSdk 29
-        versionCode 5
-        versionName '0.3.2'
+        versionCode 6
+        versionName '0.3.3'
         ndk { abiFilters 'armeabi-v7a', 'arm64-v8a' }
     }
     compileOptions {

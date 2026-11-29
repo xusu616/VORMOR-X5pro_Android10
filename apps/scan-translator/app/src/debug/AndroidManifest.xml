@@ -16,5 +16,6 @@
         <activity android:name=".debug.SdModelProbeActivity" android:exported="true" android:screenOrientation="reverseLandscape" />
         <activity android:name=".debug.RootBridgeProbeActivity" android:exported="true" />
         <activity android:name=".debug.LocalTtsProbeActivity" android:exported="true" android:permission="android.permission.DUMP" android:process=":ttsprobe" android:launchMode="singleTask" android:taskAffinity="xusu616.vormor.scantranslate.ttsprobe" android:screenOrientation="reverseLandscape" />
+        <activity android:name=".debug.VocabularyExportProbeActivity" android:exported="true" android:permission="android.permission.DUMP" />
     </application>
 </manifest>
