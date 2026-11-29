@@ -155,6 +155,52 @@ Mali-400 的 EGL 1.4 驱动没有 `EGL_IMG_context_priority`，PHH Q SystemUI �
 
 期望 SHA `226c3de42b08069a7053abcb93a620c8d6c2510b43294407857e1053a1d3a4cb`。卸载 system，再正常重启；保留原 APK 和原壁纸数据。本机运行中替换后 remount-ro 曾返回 busy，故这里推荐 TWRP，不提供绕过 persistent 检查或清应用数据的方案。
 
+### 原厂音乐 MusicBspPlus
+
+原 Android 8.1 的 `/vendor/app/MusicBspPlus/MusicBspPlus.apk`（`com.android.music`，`versionCode=27`，`targetSdk=26`）移植到 PHH Android 10 v222 后，`MediaPlaybackService.onCreate()` 创建 `MultiPlayer` 时抛出 `NoClassDefFoundError`。实机的 `framework.jar` 缺少 MTK 扩展 `MediaPlayer$OnDurationUpdateListener` 和 `setOnDurationUpdateListener()`。文件管理器调用的 `AudioPreview` 也引用了同一个扩展。
+
+另一个问题是服务启动时用 `new Notification()` 发送前台通知，系统因 `channelId=null` 丢弃了它。原 APK 在两个界面里注册 `music_notification_channel`，服务也可能先于界面启动。补丁让服务在构造通知前注册原渠道，四处 `startForeground()` 都使用同一构造方法和有效的小图标，正常播放仍使用原控制栏。[Android 通知渠道文档](https://developer.android.com/develop/ui/views/notifications/channels)
+
+[补丁脚本](scripts/patch_music_android10.py) 删除播放服务和音频预览对 MTK 回调的引用。两条路径继续用现有的 `OnPreparedListener` 和 `getDuration()` 获取已准备媒体的时长。旧 MTK 回调会动态修正时长并写回 MediaStore，这部分行为随回调移除。仅修改 APK 的 `classes.dex`，保留包名、共享 UID、Manifest、资源和原有播放列表代码。[Android MediaPlayer 文档](https://developer.android.com/reference/android/media/MediaPlayer)
+
+从本机备份提取原 APK，或用下列首条命令只读拉取。从仓库根目录执行，`$work` 指向新建的工作目录，`$apktool` 指向 `apktool_3.0.3.jar`，`$zipalign` 指向 SDK Build Tools 的 `zipalign.exe`。
+
+```powershell
+& $adb -s $serial pull /vendor/app/MusicBspPlus/MusicBspPlus.apk "$work/MusicBspPlus-original.apk"
+java -jar $apktool d -r -o "$work/decoded" "$work/MusicBspPlus-original.apk"
+python .\scripts\patch_music_android10.py --source-apk "$work/MusicBspPlus-original.apk" --decoded-dir "$work/decoded"
+java -jar $apktool b "$work/decoded" -o "$work/MusicBspPlus-unaligned.apk"
+& $zipalign -f 4 "$work/MusicBspPlus-unaligned.apk" "$work/MusicBspPlus-Android10-unsigned.apk"
+```
+
+**保留现有安装和数据的覆盖更新需要原厂签名私钥。** 用 `apksigner verify --print-certs` 比对签名，原 APK 的证书 SHA-256 为 `ae8e8c80d1017c1233ea00b93f026c70cfdcdb1b255358b66bcde2e9129e9f2f`。手头的 PHH 平台证书与它不同，也无法用于保留 `android.uid.music` 的原安装做覆盖更新。缺少原签名时，可并装不同包名的播放器继续听歌，保留原厂音乐的数据。[Android APK 签名文档](https://developer.android.com/studio/publish/app-signing#signing-considerations)
+
+有对应原厂证书 `$oemCert` 和私钥 `$oemPk8` 时，用 SDK Build Tools 的 `$apksigner` 签名和核对。签名摘要与原包一致后，先在隔离设备上用 `adb install -r` 验证覆盖更新。
+
+```powershell
+& $apksigner sign --key $oemPk8 --cert $oemCert --out "$work/MusicBspPlus-Android10.apk" "$work/MusicBspPlus-Android10-unsigned.apk"
+& $apksigner verify --print-certs "$work/MusicBspPlus-Android10.apk"
+```
+
+同包名版已通过主机重打包和 APK 内容对比，原厂扩展引用已从 DEX 移除。当前实体机的 `com.android.music` 使用原厂 APK 和既有数据目录。取得同签名 APK 后，再验证同包名覆盖更新、播放列表以及媒体键。
+
+#### Android 10 实体机已验证的独立安装版
+
+桌面入口为 **音乐（Android 10）**，包名为 `xusu616.vormor.musicq`。独立版使用相同的播放和通知修正，改用单独的 UID、应用数据目录与应用内部广播。原厂应用的数据和设置留在原包中，独立版可读取常规媒体库中的歌曲。
+
+2026-11-29 在 M19_X6 的 Android 10（API 29）实体机安装成功。使用独立应用目录中的 18 秒 WAV，验证了主界面启动、文件预览、主播放器播放、暂停和恢复，以及回到桌面后继续播放。系统通知记录匹配 `music_notification_channel`。测试范围为本地 WAV，自动切歌和物理媒体键待测。
+
+用原 APK 重建独立版时要解码资源。`$aapt2` 指向 SDK Build Tools 的 `aapt2.exe`，`$standaloneKeystore` 指向为独立版选用的签名库，后续更新继续用同一个签名。
+
+```powershell
+java -jar $apktool d -o "$work/standalone-decoded" "$work/MusicBspPlus-original.apk"
+python .\scripts\patch_music_android10.py --standalone --source-apk "$work/MusicBspPlus-original.apk" --decoded-dir "$work/standalone-decoded"
+java -jar $apktool b --aapt $aapt2 "$work/standalone-decoded" -o "$work/MusicBspPlus-standalone-unaligned.apk"
+& $zipalign -f 4 "$work/MusicBspPlus-standalone-unaligned.apk" "$work/MusicBspPlus-standalone-aligned.apk"
+& $apksigner sign --ks $standaloneKeystore --out "$work/MusicBspPlus-Android10-standalone.apk" "$work/MusicBspPlus-standalone-aligned.apk"
+& $adb -s $serial install --no-incremental "$work/MusicBspPlus-Android10-standalone.apk"
+```
+
 ## 从公开底包重建
 
 脚本输入只有明确基底和配置，不需要 `.local-audit` 的中间镜像。它们在电脑工作，不连接设备。输出目录必须是新目录。所用 Windows magiskboot 来源于 [CYRUS-STUDIO/MagiskBootWindows](https://github.com/CYRUS-STUDIO/MagiskBootWindows) 的本地构建，SHA 为 `2d3f9dcdbf6fd9b8a5c8ab333c7434f43d8916ab29da81d6f9dc37f0731e8ea2`；其他工具需用参数明确它的哈希并通过解包比较。
