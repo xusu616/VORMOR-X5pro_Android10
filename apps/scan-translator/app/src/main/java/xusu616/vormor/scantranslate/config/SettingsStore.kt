@@ -21,15 +21,10 @@ class SettingsStore(
     private val preferences = context.getSharedPreferences(namespace, Context.MODE_PRIVATE)
 
     fun load(includeSecrets: Boolean = true): AppSettings {
-        initializeProviderDefaults()
+        val api = loadApi(includeSecrets)
         val remember = preferences.getBoolean("remember_secrets", true)
         return AppSettings(
-            api = ApiSettings(
-                preferences.getString("ai_url", "")!!,
-                if (includeSecrets) readSecret("ai_key", remember) else "",
-                preferences.getString("ai_model", "")!!,
-                preferences.getString("vision_model", "")!!
-            ),
+            api = api,
             ocr = OcrSettings(
                 OcrMode.valueOf(preferences.getString("ocr_mode", OcrMode.LOCAL.name)!!),
                 preferences.getString("ocr_url", "")!!,
@@ -55,6 +50,17 @@ class SettingsStore(
             combineAiOcrAndTranslation = preferences.getBoolean("combine_ai_ocr_translation", true),
             scanCaptureRate = ScanCaptureRate.valueOf(preferences.getString("scan_capture_rate", ScanCaptureRate.AUTO.name)!!),
             showCaptureIndicator = preferences.getBoolean("show_capture_indicator", true)
+        )
+    }
+
+    /** Speech reuses only the translation credential; unrelated OCR secrets are not decrypted. */
+    fun loadApi(includeSecrets: Boolean = true): ApiSettings {
+        initializeProviderDefaults()
+        return ApiSettings(
+            preferences.getString("ai_url", "")!!,
+            if (includeSecrets) readSecret("ai_key", preferences.getBoolean("remember_secrets", true)) else "",
+            preferences.getString("ai_model", "")!!,
+            preferences.getString("vision_model", "")!!
         )
     }
 

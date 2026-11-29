@@ -1,7 +1,6 @@
 package xusu616.vormor.scantranslate
 
 import android.content.Context
-import android.graphics.Color
 import android.util.AttributeSet
 import android.view.View
 import android.view.ViewGroup
@@ -35,7 +34,7 @@ class WordBubbleView @JvmOverloads constructor(context: Context, attributes: Att
             val word = token.first().isLetter() && token.first().code < 128
             val child = Ui.text(context, token, 17f).apply {
                 if (word) {
-                    background = Ui.card(Color.rgb(226, 237, 228))
+                    background = Ui.card(Ui.secondary)
                     setPadding(Ui.dp(context, 8), Ui.dp(context, 4), Ui.dp(context, 8), Ui.dp(context, 4))
                     isClickable = true; isFocusable = true; contentDescription = "单词 $token"
                     setOnClickListener { onWordClick(it, token) }

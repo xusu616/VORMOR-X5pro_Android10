@@ -27,7 +27,7 @@ import java.util.concurrent.Executors
 import xusu616.vormor.scantranslate.vocab.VocabEntry
 import xusu616.vormor.scantranslate.vocab.VocabStore
 
-class VocabularyActivity : Activity() {
+class VocabularyActivity : WorkspaceActivity() {
     private lateinit var store: VocabStore
     private lateinit var search: EditText
     private lateinit var list: ListView
@@ -57,6 +57,9 @@ class VocabularyActivity : Activity() {
         top.addView(Ui.button(this, "添加", true).apply { setOnClickListener { showAddDialog() } }, LinearLayout.LayoutParams(d(64), d(38)))
         top.addView(Ui.button(this, "导入").apply {
             setOnClickListener { startActivity(Intent(this@VocabularyActivity, VocabularyImportActivity::class.java)) }
+        }, LinearLayout.LayoutParams(d(64), d(38)).apply { leftMargin = d(6) })
+        top.addView(Ui.button(this, "词库").apply {
+            setOnClickListener { startActivity(Intent(this@VocabularyActivity, VocabularyLibrariesActivity::class.java)) }
         }, LinearLayout.LayoutParams(d(64), d(38)).apply { leftMargin = d(6) })
         top.addView(Ui.button(this, "复习").apply { setOnClickListener { startActivity(Intent(this@VocabularyActivity, StudyActivity::class.java)) } }, LinearLayout.LayoutParams(d(64), d(38)).apply { leftMargin = d(6) })
         root.addView(top)

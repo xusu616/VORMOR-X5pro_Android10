@@ -17,3 +17,5 @@ data class QuizReviewItem(
 )
 
 data class QuizReviewSaveResult(val entry: VocabEntry, val applied: Boolean)
+
+data class QuizSourceSnapshot(val items: List<QuizReviewItem>, val selectionVersion: String)

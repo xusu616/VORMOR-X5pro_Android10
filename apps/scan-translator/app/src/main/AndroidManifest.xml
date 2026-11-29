@@ -7,20 +7,21 @@
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
     <application android:name=".TranslatorApp" android:label="@string/app_name" android:theme="@style/AppTheme"
         android:allowBackup="false" android:usesCleartextTraffic="true" android:icon="@android:drawable/ic_menu_search">
-        <activity android:name=".MainActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:configChanges="orientation|screenSize" android:launchMode="singleTop" android:exported="true">
+        <activity android:name=".MainActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:configChanges="orientation|screenSize|uiMode" android:launchMode="singleTop" android:exported="true">
             <intent-filter><action android:name="android.intent.action.MAIN" /><category android:name="android.intent.category.LAUNCHER" /></intent-filter>
         </activity>
-        <activity android:name=".MenuActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" />
-        <activity android:name=".SettingsActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" />
-        <activity android:name=".UpdateActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" />
-        <activity android:name=".ScanCaptureReviewActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" />
-        <activity android:name=".VocabularyActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" />
-        <activity android:name=".StudyActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" />
-        <activity android:name=".QuizReviewActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" />
-        <activity android:name=".VocabularyImportActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" />
-        <activity android:name=".TtsSettingsActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" />
-        <activity android:name=".ImageTranslateActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:configChanges="orientation|screenSize" android:exported="false" />
-        <activity android:name=".ImageCameraActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" />
+        <activity android:name=".MenuActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" android:configChanges="uiMode" />
+        <activity android:name=".SettingsActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" android:configChanges="uiMode" />
+        <activity android:name=".UpdateActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" android:configChanges="uiMode" />
+        <activity android:name=".ScanCaptureReviewActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" android:configChanges="uiMode" />
+        <activity android:name=".VocabularyActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" android:configChanges="uiMode" />
+        <activity android:name=".StudyActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" android:configChanges="uiMode" />
+        <activity android:name=".QuizReviewActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" android:configChanges="uiMode" />
+        <activity android:name=".VocabularyImportActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" android:configChanges="uiMode" />
+        <activity android:name=".VocabularyLibrariesActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" android:configChanges="uiMode" />
+        <activity android:name=".TtsSettingsActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" android:configChanges="uiMode" />
+        <activity android:name=".ImageTranslateActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:configChanges="orientation|screenSize|uiMode" android:exported="false" />
+        <activity android:name=".ImageCameraActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" android:configChanges="uiMode" />
         <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.imageinput"
             android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/image_input_paths" />
@@ -29,7 +30,7 @@
             android:exported="false" android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/update_download_paths" />
         </provider>
-        <activity android:name=".RootAccessActivity" android:theme="@style/AppTheme" android:screenOrientation="portrait" android:exported="false" />
+        <activity android:name=".RootAccessActivity" android:theme="@style/AppTheme" android:screenOrientation="portrait" android:exported="false" android:configChanges="uiMode" />
         <service android:name=".service.StandbyService" android:exported="false" />
         <service android:name=".service.ScanAccessibilityService" android:label="译笔扫描键监听" android:exported="true"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">

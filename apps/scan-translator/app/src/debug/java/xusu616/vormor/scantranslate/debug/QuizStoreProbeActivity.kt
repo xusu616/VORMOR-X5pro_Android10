@@ -67,7 +67,7 @@ class QuizStoreProbeActivity : Activity() {
             }
             val expected = VocabEntry(7, "Keep", "原释义", 100, 9999, 7, 4, 2)
             val migrated = VocabStore(isolated).also { store = it }
-            check(migrated.writableDatabase.version == 2)
+            check(migrated.writableDatabase.version == 3)
             check(migrated.get(7) == expected)
             check(migrated.questions(7).isEmpty())
             val question = ImportedQuestion("Which choice?", listOf("a", "b"), 1, "b is correct")
@@ -122,7 +122,7 @@ class QuizStoreProbeActivity : Activity() {
             migrated.close(); store = null
             val reopened = VocabStore(isolated).also { store = it }
             check(reopened.get(7) == retainedAfterReview && reopened.questions(7).size == 1)
-            return JSONObject().put("ok", true).put("migration", "v1_to_v2_preserved")
+            return JSONObject().put("ok", true).put("migration", "v1_to_v3_preserved")
                 .put("batch_import", true).put("question_deduplication", true)
                 .put("validation_no_write", true).put("sqlite_transaction_rollback", true)
                 .put("duplicate_grade_blocked", true).put("foreign_key_cascade", true)

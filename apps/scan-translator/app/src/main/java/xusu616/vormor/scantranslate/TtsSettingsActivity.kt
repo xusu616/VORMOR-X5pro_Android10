@@ -14,6 +14,7 @@ import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.widget.ArrayAdapter
+import android.widget.CheckBox
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -24,12 +25,14 @@ import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executors
 import xusu616.vormor.scantranslate.config.SecretStorageException
+import xusu616.vormor.scantranslate.config.SettingsStore
 import xusu616.vormor.scantranslate.config.TtsKind
 import xusu616.vormor.scantranslate.config.TtsPreferences
 import xusu616.vormor.scantranslate.config.TtsSettingsStore
 import xusu616.vormor.scantranslate.config.TtsSettingsWriteException
+import xusu616.vormor.scantranslate.backend.SpeechKeyPolicy
 
-class TtsSettingsActivity : Activity() {
+class TtsSettingsActivity : WorkspaceActivity() {
     private lateinit var directoryView: TextView
     private lateinit var refreshHint: () -> Unit
     private lateinit var refreshInstalledModel: () -> Unit
@@ -46,7 +49,12 @@ class TtsSettingsActivity : Activity() {
         var writeSecrets = false
         var readFinished = false
         var saving = false
+        var keyReadError: String? = null
         val current = store.load(includeSecrets = false)
+        val translationApi = SettingsStore(this).loadApi(includeSecrets = false)
+        val hasExistingConfiguration = store.hasExistingConfiguration()
+        var reuseWasChosen = store.hasApiKeyReusePreference()
+        var applyingReuseDefault = false
         selectedTreeUri = savedInstanceState?.getString("selected_tree_uri") ?: current.localModelTreeUri
         val d = { value: Int -> Ui.dp(this, value) }
         val root = LinearLayout(this).apply {
@@ -86,6 +94,11 @@ class TtsSettingsActivity : Activity() {
         val address = field("语音服务地址（完整接口或基础地址）", current.baseUrl)
         val model = field("语音模型或资源 ID（按服务协议填写）", current.model)
         val voice = field("音色 ID", current.voice)
+        val reuseKey = CheckBox(this).apply {
+            text = "复用翻译 API 密钥（同一服务）"; textSize = 16f
+            isChecked = current.reuseTranslationApiKey
+        }
+        content.addView(reuseKey, LinearLayout.LayoutParams(-1, d(44)))
         val key = field("语音 API 密钥（独立 Keystore 加密保存）", "", true).apply { isEnabled = false }
         val keyStatus = Ui.text(this, "正在后台读取语音密钥；此时保存其他配置会保留原密钥。", 13f)
         content.addView(keyStatus)
@@ -93,7 +106,7 @@ class TtsSettingsActivity : Activity() {
             setOnClickListener {
                 kind.setSelection(TtsKind.DEEPSEEK_NATIVE.ordinal)
                 address.setText("https://api.deepseek.com/v1/tools/tts"); voice.setText("stella")
-                Toast.makeText(this@TtsSettingsActivity, "已填入官方端点和 stella 音色，填写语音密钥后保存", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@TtsSettingsActivity, "已填入官方端点和 stella 音色；可复用同一服务的翻译密钥", Toast.LENGTH_LONG).show()
             }
         }
         content.addView(deepSeekPreset, LinearLayout.LayoutParams(-1, d(42)))
@@ -127,21 +140,40 @@ class TtsSettingsActivity : Activity() {
         val hint = Ui.text(this, "", 13f)
         content.addView(hint)
         fun updateHint() {
-            hint.text = when (TtsKind.entries[kind.selectedItemPosition]) {
+            val selected = current.copy(kind = TtsKind.entries[kind.selectedItemPosition], baseUrl = address.text.toString().trim())
+            val supportsReuse = SpeechKeyPolicy.supportsTranslationKeyReuse(selected.kind)
+            if (!reuseWasChosen) {
+                applyingReuseDefault = true
+                reuseKey.isChecked = SpeechKeyPolicy.reuseByDefault(selected, translationApi, hasExistingConfiguration)
+                applyingReuseDefault = false
+            }
+            val sharing = supportsReuse && reuseKey.isChecked
+            val compatible = sharing && SpeechKeyPolicy.canReuse(selected, translationApi)
+            reuseKey.isEnabled = !saving && supportsReuse
+            key.isEnabled = !saving && readFinished && writeSecrets && !sharing
+            keyStatus.text = when {
+                !readFinished -> "正在后台读取语音密钥；此时保存其他配置会保留原密钥。"
+                keyReadError != null -> "$keyReadError；保存其他配置会保留原密文。"
+                sharing && !compatible -> "翻译与语音地址须使用相同协议、主机和端口；不匹配时不会发送翻译密钥。"
+                sharing -> "朗读时读取当前翻译密钥；已保存的独立语音密钥保持不变。"
+                else -> "语音密钥使用独立 Keystore 加密保存。"
+            }
+            hint.text = when (selected.kind) {
                 TtsKind.SYSTEM -> when {
                     engines.isEmpty() -> "未发现已安装的系统语音引擎。请先安装并配置可用的 TTS 引擎。"
                     enginePackages[engine.selectedItemPosition].isNotEmpty() && engines.none { it.first == enginePackages[engine.selectedItemPosition] } -> "所选引擎未安装，发音时会明确提示；请选择已安装引擎。"
                     else -> "使用已安装的系统引擎；发音能力及语言数据取决于该引擎。"
                 }
-                TtsKind.OPENAI_COMPAT -> "留空时使用 https://api.openai.com/v1、gpt-4o-mini-tts、alloy；官方服务需要语音密钥，自建服务按其鉴权要求填写。"
+                TtsKind.OPENAI_COMPAT -> "留空时使用 https://api.openai.com/v1、gpt-4o-mini-tts、alloy；可复用同一服务的翻译密钥，自建服务按其鉴权要求填写。"
                 TtsKind.DEEPSEEK_NATIVE -> when {
                     voice.text.isNotBlank() && voice.text.toString().trim() !in listOf("stella", "tide") -> "DeepSeek 音色须为 stella 或 tide，留空使用 stella。"
-                    readFinished && key.text.isBlank() -> "尚未填写 DeepSeek 语音密钥。地址留空使用官方 /v1/tools/tts，音色留空使用 stella。"
+                    sharing && !compatible -> "请填写与翻译相同的 DeepSeek 服务地址，或取消复用并填写独立语音密钥。"
+                    readFinished && !sharing && key.text.isBlank() -> "尚未填写 DeepSeek 语音密钥。地址留空使用官方 /v1/tools/tts，音色留空使用 stella。"
                     else -> "原生协议使用 text、voice_id、format=wav；地址留空使用官方 /v1/tools/tts，音色留空使用 stella。"
                 }
                 TtsKind.SEED_TTS -> when {
                     model.text.isNotBlank() && model.text.toString().trim() !in listOf("seed-tts-2.0", "seed-icl-2.0") -> "资源 ID 请填 seed-tts-2.0 或 seed-icl-2.0，留空默认 seed-tts-2.0。"
-                    voice.text.isBlank() || (readFinished && key.text.isBlank()) -> "Seed TTS 尚未配置音色和语音密钥。地址可留空，模型栏作为资源 ID，默认 seed-tts-2.0。"
+                    voice.text.isBlank() || (readFinished && !sharing && key.text.isBlank()) -> "Seed TTS 尚未配置音色和语音密钥。地址可留空，模型栏作为资源 ID，默认 seed-tts-2.0。"
                     else -> "使用 X-Api-Key、X-Api-Resource-Id 和 req_params.speaker；地址留空使用官方单向流式接口。"
                 }
                 TtsKind.LOCAL_MODEL -> when {
@@ -156,6 +188,9 @@ class TtsSettingsActivity : Activity() {
             }
         }
         refreshHint = ::updateHint
+        reuseKey.setOnCheckedChangeListener { _, _ ->
+            if (!applyingReuseDefault) { reuseWasChosen = true; updateHint() }
+        }
         val fieldListener = object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { updateHint() }
@@ -173,7 +208,7 @@ class TtsSettingsActivity : Activity() {
             setOnClickListener {
                 Ui.showDialog(AlertDialog.Builder(this@TtsSettingsActivity)
                     .setMessage("重新输入并保存后将替换原语音密钥，留空会清除密钥。")
-                    .setPositiveButton("重新输入") { _, _ -> writeSecrets = true; key.isEnabled = true; keyStatus.text = "重新输入的密钥仅在保存成功后替换原密钥。" }
+                    .setPositiveButton("重新输入") { _, _ -> writeSecrets = true; keyReadError = null; updateHint() }
                     .setNegativeButton("保留", null))
             }
         }
@@ -183,7 +218,7 @@ class TtsSettingsActivity : Activity() {
             saving = value; saveButton.isEnabled = !value
             listOf(kind, engine, address, model, voice, deepSeekPreset, chooseDirectory, resetKey).forEach { it.isEnabled = !value }
             useInstalledModel.isEnabled = !value && installedModel?.available == true
-            key.isEnabled = !value && readFinished && writeSecrets
+            updateHint()
         }
         refreshInstalledModel = {
             storageExecutor.execute {
@@ -200,9 +235,10 @@ class TtsSettingsActivity : Activity() {
                 val configured = TtsPreferences(
                     kind = TtsKind.entries[kind.selectedItemPosition], baseUrl = address.text.toString().trim(),
                     apiKey = key.text.toString(), model = model.text.toString().trim(), voice = voice.text.toString().trim(),
-                    enginePackage = enginePackages[engine.selectedItemPosition], localModelTreeUri = selectedTreeUri
+                    enginePackage = enginePackages[engine.selectedItemPosition], localModelTreeUri = selectedTreeUri,
+                    reuseTranslationApiKey = reuseKey.isChecked
                 )
-                val persistSecrets = writeSecrets
+                val persistSecrets = writeSecrets && !(configured.reuseTranslationApiKey && SpeechKeyPolicy.supportsTranslationKeyReuse(configured.kind))
                 setSaving(true)
                 storageExecutor.execute {
                     try {
@@ -223,13 +259,12 @@ class TtsSettingsActivity : Activity() {
             try {
                 val savedKey = store.load().apiKey
                 handler.post { if (active) {
-                    readFinished = true; writeSecrets = true; key.setText(savedKey); key.isEnabled = !saving
-                    keyStatus.text = "语音密钥使用独立 Keystore 加密保存。"; updateHint()
+                    readFinished = true; writeSecrets = true; key.setText(savedKey); updateHint()
                 } }
             } catch (failure: SecretStorageException) {
                 handler.post { if (active) {
                     readFinished = true; writeSecrets = false; key.isEnabled = false
-                    keyStatus.text = "${failure.message}；保存其他配置会保留原密文。"
+                    keyReadError = failure.message
                     resetKey.visibility = View.VISIBLE; resetKey.isEnabled = !saving; updateHint()
                 } }
             }

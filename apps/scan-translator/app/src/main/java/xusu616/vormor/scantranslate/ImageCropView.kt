@@ -36,7 +36,7 @@ class ImageCropView(context: Context) : View(context) {
     private val handlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
 
     init {
-        setBackgroundColor(Color.rgb(230, 235, 231))
+        setBackgroundColor(Ui.cropBackground)
         contentDescription = "图片预览；裁剪时可拖动四角、边框或选区"
     }
 
@@ -86,6 +86,7 @@ class ImageCropView(context: Context) : View(context) {
     }
 
     override fun onDraw(canvas: Canvas) {
+        borderPaint.color = Ui.green
         val bitmap = image ?: return
         canvas.drawBitmap(bitmap, imageMatrix, bitmapPaint)
         if (!cropping) return

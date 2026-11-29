@@ -1,0 +1,9 @@
+<resources>
+    <attr name="uiBackground" format="color" />
+    <attr name="uiSurface" format="color" />
+    <attr name="uiPopupSurface" format="color" />
+    <attr name="uiInk" format="color" />
+    <attr name="uiMuted" format="color" />
+    <attr name="uiAccent" format="color" />
+    <item name="ui_palette" type="id" />
+</resources>

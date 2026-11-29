@@ -3,7 +3,6 @@ package xusu616.vormor.scantranslate
 import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Color
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.Button
@@ -22,7 +21,7 @@ import org.json.JSONException
 import org.json.JSONObject
 
 /** Read-only view of the most recent image actually delivered to OCR. */
-class ScanCaptureReviewActivity : Activity() {
+class ScanCaptureReviewActivity : WorkspaceActivity() {
     private lateinit var imageView: ImageView
     private lateinit var imageScroll: HorizontalScrollView
     private lateinit var information: TextView
@@ -68,7 +67,7 @@ class ScanCaptureReviewActivity : Activity() {
         root.addView(information, LinearLayout.LayoutParams(-1, -2))
         imageView = ImageView(this).apply {
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setBackgroundColor(Color.WHITE)
+            setBackgroundColor(Ui.cropBackground)
             contentDescription = "上次实际送入 OCR 的采集图片"
         }
         imageScroll = HorizontalScrollView(this).apply {

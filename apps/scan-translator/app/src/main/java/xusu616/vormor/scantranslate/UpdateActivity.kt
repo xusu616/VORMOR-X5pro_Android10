@@ -34,7 +34,7 @@ import xusu616.vormor.scantranslate.config.UpdateSettingsStore
 import xusu616.vormor.scantranslate.config.UpdateSourceMode
 
 /** Manual updates only. No request is made until the user presses Check or Download. */
-class UpdateActivity : Activity() {
+class UpdateActivity : WorkspaceActivity() {
     private val worker = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
     private var generation = 0

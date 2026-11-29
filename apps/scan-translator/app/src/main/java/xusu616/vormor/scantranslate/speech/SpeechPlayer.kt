@@ -26,6 +26,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.Future
 import java.util.concurrent.atomic.AtomicLong
 import xusu616.vormor.scantranslate.config.SecretStorageException
+import xusu616.vormor.scantranslate.config.SettingsStore
 import xusu616.vormor.scantranslate.config.TtsKind
 import xusu616.vormor.scantranslate.config.TtsPreferences
 import xusu616.vormor.scantranslate.config.TtsSettingsStore
@@ -36,6 +37,7 @@ import xusu616.vormor.scantranslate.backend.SpeechProtocol
 import xusu616.vormor.scantranslate.backend.SpeechRequest
 import xusu616.vormor.scantranslate.backend.SeedSpeechProgress
 import xusu616.vormor.scantranslate.backend.SpeechAudioFile
+import xusu616.vormor.scantranslate.backend.SpeechKeyPolicy
 
 enum class SpeechState { IDLE, PREPARING, PLAYING }
 
@@ -47,6 +49,7 @@ class SpeechPlayer(context: Context,
     private val application = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
     private val settingsStore = TtsSettingsStore(application)
+    private val translationSettings = SettingsStore(application)
     private val worker = Executors.newSingleThreadExecutor { task -> Thread({
         android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND)
         task.run()
@@ -70,6 +73,7 @@ class SpeechPlayer(context: Context,
     private var pendingSystem: PendingSystem? = null
     private var activeText: String? = null
     private var activePreferences: TtsPreferences? = null
+    private var activeTranslationVersion: Int? = null
     private var closed = false
     private val audioManager = application.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val audioAttributes = AudioAttributes.Builder()
@@ -111,11 +115,15 @@ class SpeechPlayer(context: Context,
         // Main reads only public fields for routing and repeated-click suppression.
         // Keystore decryption belongs to the same worker as its HTTP request.
         val preferences = settingsStore.load(includeSecrets = false)
-        if (state != SpeechState.IDLE && activeText == text && activePreferences == preferences) return
+        val reuseTranslationKey = preferences.reuseTranslationApiKey && SpeechKeyPolicy.supportsTranslationKeyReuse(preferences.kind)
+        val translationVersion = if (reuseTranslationKey) translationSettings.configurationVersion() else null
+        if (state != SpeechState.IDLE && activeText == text && activePreferences == preferences &&
+            activeTranslationVersion == translationVersion) return
         stopMain(emitState = false)
         val token = generation.get()
         activeText = text
         activePreferences = preferences
+        activeTranslationVersion = translationVersion
         changeState(SpeechState.PREPARING)
         if (preferences.kind == TtsKind.SYSTEM) {
             beginSystem(preferences, text, token)
@@ -126,9 +134,17 @@ class SpeechPlayer(context: Context,
             try {
                 checkCancelled(token)
                 val runtimePreferences = if (preferences.kind == TtsKind.LOCAL_MODEL) preferences else {
-                    val decrypted = settingsStore.load()
+                    val decrypted = if (reuseTranslationKey) {
+                        val api = translationSettings.loadApi()
+                        checkCancelled(token)
+                        if (translationSettings.configurationVersion() != translationVersion) {
+                            throw BackendException("翻译配置已变化，请重新点击朗读")
+                        }
+                        SpeechKeyPolicy.resolve(preferences, api)
+                    } else settingsStore.load()
                     checkCancelled(token)
-                    if (decrypted.copy(apiKey = "") != preferences) throw BackendException("发音配置已变化，请重新点击朗读")
+                    if (settingsStore.load(includeSecrets = false) != preferences ||
+                        decrypted.copy(apiKey = "") != preferences) throw BackendException("发音配置已变化，请重新点击朗读")
                     decrypted
                 }
                 if (!cacheDirectory.isDirectory && !cacheDirectory.mkdirs()) throw BackendException("无法创建语音缓存，请检查存储空间")
@@ -143,7 +159,7 @@ class SpeechPlayer(context: Context,
                         download(SpeechProtocol.request(runtimePreferences, text), partialFile, token)
                     }
                     checkCancelled(token)
-                    SpeechAudioFile.validate(partialFile, wav)
+                    SpeechAudioFile.prepareForPlayback(partialFile, wav)
                     if (cacheFile.exists() && !cacheFile.delete()) throw BackendException("无法替换语音缓存")
                     if (!partialFile.renameTo(cacheFile)) throw BackendException("无法保存语音缓存")
                     cachedIdentity = identity
@@ -382,6 +398,7 @@ class SpeechPlayer(context: Context,
         releaseAudio()
         activeText = null
         activePreferences = null
+        activeTranslationVersion = null
         if (emitState) changeState(SpeechState.IDLE) else state = SpeechState.IDLE
     }
 
@@ -398,6 +415,7 @@ class SpeechPlayer(context: Context,
         pendingSystem = null
         activeText = null
         activePreferences = null
+        activeTranslationVersion = null
         changeState(SpeechState.IDLE)
         if (error != null) onError(error)
     }

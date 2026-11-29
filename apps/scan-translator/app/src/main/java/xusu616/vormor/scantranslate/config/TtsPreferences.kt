@@ -9,5 +9,6 @@ data class TtsPreferences(
     val model: String = "",
     val voice: String = "",
     val enginePackage: String = "",
-    val localModelTreeUri: String = ""
+    val localModelTreeUri: String = "",
+    val reuseTranslationApiKey: Boolean = false
 )

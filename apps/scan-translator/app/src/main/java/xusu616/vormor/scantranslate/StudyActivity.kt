@@ -1,6 +1,5 @@
 package xusu616.vormor.scantranslate
 
-import android.app.Activity
 import android.content.Intent
 import android.database.sqlite.SQLiteException
 import android.os.Bundle
@@ -20,11 +19,12 @@ import java.util.concurrent.Executors
 import xusu616.vormor.scantranslate.speech.SpeechPlayer
 import xusu616.vormor.scantranslate.speech.SpeechState
 import xusu616.vormor.scantranslate.vocab.ReviewRating
+import xusu616.vormor.scantranslate.vocab.ReviewSaveStatus
 import xusu616.vormor.scantranslate.vocab.ReviewScheduler
 import xusu616.vormor.scantranslate.vocab.StudySession
 import xusu616.vormor.scantranslate.vocab.VocabStore
 
-class StudyActivity : Activity() {
+class StudyActivity : WorkspaceActivity() {
     private lateinit var store: VocabStore
     private lateinit var progress: TextView
     private lateinit var word: TextView
@@ -42,6 +42,8 @@ class StudyActivity : Activity() {
     private var databaseFailure = false
     private var session: StudySession? = null
     private var nextDueAt: Long? = null
+    private var selectionVersion: String? = null
+    private var checkingSources = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -57,6 +59,9 @@ class StudyActivity : Activity() {
             maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
         }
         top.addView(progress, LinearLayout.LayoutParams(0, d(38), 1f))
+        top.addView(Ui.button(this, "词库").apply {
+            setOnClickListener { startActivity(Intent(this@StudyActivity, VocabularyLibrariesActivity::class.java)) }
+        }, LinearLayout.LayoutParams(d(64), d(38)).apply { rightMargin = d(6) })
         top.addView(Ui.button(this, "选择题").apply {
             maxLines = 1
             setOnClickListener { startActivity(Intent(this@StudyActivity, QuizReviewActivity::class.java)) }
@@ -106,7 +111,16 @@ class StudyActivity : Activity() {
         loadSession()
     }
 
-    override fun onResume() { super.onResume(); Ui.applyOrientation(this); Ui.immersive(this) }
+    override fun onResume() {
+        super.onResume(); Ui.applyOrientation(this); Ui.immersive(this)
+        if (selectionVersion != null && !checkingSources) {
+            checkingSources = true; render()
+            runDatabase({ store.librarySelectionVersion() }) { version ->
+                checkingSources = false
+                if (version != selectionVersion) loadSession() else render()
+            }
+        }
+    }
     override fun onPause() {
         speechPlayer?.close(); speechPlayer = null
         updateSpeechButton()
@@ -118,8 +132,8 @@ class StudyActivity : Activity() {
         if (busy) return
         speechPlayer?.stop()
         busy = true; databaseFailure = false; render()
-        runDatabase({ store.due() to store.nextDueAt() }) { (entries, due) ->
-            session = StudySession(entries); nextDueAt = due; busy = false; render()
+        runDatabase({ store.studySourceSnapshot() }) { (entries, due, version) ->
+            session = StudySession(entries); nextDueAt = due; selectionVersion = version; busy = false; render()
         }
     }
 
@@ -127,22 +141,32 @@ class StudyActivity : Activity() {
         val currentSession = checkNotNull(session)
         val entry = checkNotNull(currentSession.current)
         check(currentSession.answerVisible)
-        if (busy) return
+        if (busy || checkingSources) return
         speechPlayer?.stop()
         busy = true; render()
-        runDatabase({ store.review(entry.id, rating) }) { updated ->
-            if (updated == null) Toast.makeText(this, "此词已从词库删除，跳过", Toast.LENGTH_SHORT).show()
-            currentSession.completeCurrent(entry.id)
-            busy = false; render()
+        runDatabase({ store.saveStudyReview(entry.id, rating, entry.reviewCount) }) { saved ->
+            when (saved.status) {
+                ReviewSaveStatus.APPLIED -> { currentSession.completeCurrent(entry.id); busy = false; render() }
+                ReviewSaveStatus.ALREADY_REVIEWED -> {
+                    currentSession.completeCurrent(entry.id); busy = false; render()
+                    Toast.makeText(this, "此词进度已更新，本次不重复评分。", Toast.LENGTH_SHORT).show()
+                }
+                ReviewSaveStatus.SOURCE_DISABLED, ReviewSaveStatus.ENTRY_REMOVED -> {
+                    val message = if (saved.status == ReviewSaveStatus.SOURCE_DISABLED) "此词的来源已停用，没有写入评分。" else "此词已删除，没有写入评分。"
+                    Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                    busy = false; loadSession()
+                }
+                ReviewSaveStatus.QUESTION_REMOVED -> error("卡片评分不应返回题目删除状态")
+            }
         }
     }
 
     private fun render() {
         val currentSession = session
         val entry = currentSession?.current
-        refresh.isEnabled = !busy
-        reveal.isEnabled = !busy && entry != null
-        ratingButtons.values.forEach { it.isEnabled = !busy }
+        refresh.isEnabled = !busy && !checkingSources
+        reveal.isEnabled = !busy && !checkingSources && entry != null
+        ratingButtons.values.forEach { it.isEnabled = !busy && !checkingSources }
         updateSpeechButton()
         if (currentSession == null || entry == null) {
             if (databaseFailure) {
@@ -155,7 +179,7 @@ class StudyActivity : Activity() {
             progress.text = if (busy) "  读取到期词…" else "  已完成 ${currentSession?.completed ?: 0} 个到期词"
             word.text = if (busy) "读取中" else "本轮完成"
             answer.visibility = View.VISIBLE
-            answer.text = if ((currentSession?.completed ?: 0) > 0) "本轮到期词已完成，复习进度已保存。稍后点“更新”检查新的到期词。" else if (nextDueAt == null) "没有可复习词，请返回词典添加单词或补全释义。" else
+            answer.text = if ((currentSession?.completed ?: 0) > 0) "本轮到期词已完成，复习进度已保存。稍后点“更新”检查新的到期词。" else if (nextDueAt == null) "启用的词库没有可复习词。点“词库”选择来源，或返回词典添加单词和释义。" else
                 "暂无其他到期词。下次：${DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(nextDueAt!!))}\n到期后点“更新”。"
             reveal.visibility = View.INVISIBLE; ratings.visibility = View.INVISIBLE
             return
@@ -187,7 +211,7 @@ class StudyActivity : Activity() {
     }
 
     private fun updateSpeechButton() {
-        readWord.isEnabled = !busy && session?.current != null
+        readWord.isEnabled = !busy && !checkingSources && session?.current != null
         readWord.text = when (speechPlayer?.state ?: SpeechState.IDLE) {
             SpeechState.IDLE -> "朗读"
             SpeechState.PREPARING -> "取消朗读"
@@ -203,7 +227,7 @@ class StudyActivity : Activity() {
                 handler.post { if (active) onSuccess(result) }
             } catch (failure: SQLiteException) {
                 handler.post { if (active) {
-                    busy = false; databaseFailure = true; session = null; nextDueAt = null; render()
+                    busy = false; checkingSources = false; databaseFailure = true; session = null; nextDueAt = null; render()
                     Toast.makeText(this, "词库读写失败，请重新读取已保存的进度", Toast.LENGTH_LONG).show()
                 } }
             }

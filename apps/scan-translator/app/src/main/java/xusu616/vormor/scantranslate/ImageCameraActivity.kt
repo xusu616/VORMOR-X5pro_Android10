@@ -31,7 +31,7 @@ import xusu616.vormor.scantranslate.config.SettingsStore
 
 /** Device-specific still camera. Camera1/JPEG/preview share one orientation profile. */
 @Suppress("DEPRECATION")
-class ImageCameraActivity : Activity(), TextureView.SurfaceTextureListener {
+class ImageCameraActivity : WorkspaceActivity(), TextureView.SurfaceTextureListener {
     private class Session(val revision: Int, val camera: Camera,
                           val direction: CameraOrientation, val width: Int, val height: Int,
                           val audit: JSONObject?) {

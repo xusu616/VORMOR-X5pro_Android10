@@ -12,12 +12,13 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 /** A portrait permission page keeps Magisk's confirmation buttons on this narrow screen. */
-class RootAccessActivity : Activity() {
+class RootAccessActivity : WorkspaceActivity() {
     private val worker = Executors.newSingleThreadExecutor()
     @Volatile private var process: Process? = null
     private lateinit var status: TextView
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Ui.applyTheme(this)
         requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
@@ -63,5 +64,6 @@ class RootAccessActivity : Activity() {
             }
         }
     }
+    override fun onResume() { super.onResume(); Ui.applyTheme(this) }
     override fun onDestroy() { process?.destroy(); worker.shutdownNow(); super.onDestroy() }
 }

@@ -45,7 +45,7 @@ import xusu616.vormor.scantranslate.config.SettingsStore
 import xusu616.vormor.scantranslate.speech.SpeechPlayer
 
 /** Image-only workspace. Current input/crop live in memory; no image history is retained. */
-class ImageTranslateActivity : Activity() {
+class ImageTranslateActivity : WorkspaceActivity() {
     private enum class Tab { PICTURE, SOURCE, TRANSLATION }
     private class Task {
         @Volatile var cancelled = false
@@ -175,7 +175,7 @@ class ImageTranslateActivity : Activity() {
         sourcePane.addView(wordScroll(sourceWords), LinearLayout.LayoutParams(-1, 0, 1f))
         translationPane.addView(wordScroll(translationWords), LinearLayout.LayoutParams(-1, 0, 1f))
         textWorkspace.addView(sourcePane, LinearLayout.LayoutParams(0, -1, 1f))
-        textDivider = View(this).apply { setBackgroundColor(android.graphics.Color.rgb(210, 224, 213)) }
+        textDivider = View(this).apply { setBackgroundColor(Ui.divider) }
         textWorkspace.addView(textDivider, LinearLayout.LayoutParams(d(1), -1).apply {
             leftMargin = d(6); rightMargin = d(6)
         })
@@ -209,7 +209,7 @@ class ImageTranslateActivity : Activity() {
         for ((button, tab) in listOf(pictureTab to Tab.PICTURE, sourceTab to Tab.SOURCE, translationTab to Tab.TRANSLATION)) {
             button.visibility = if (cropping || (sideBySide && tab == Tab.TRANSLATION)) View.GONE else View.VISIBLE
             val selected = selectedTab == tab || (sideBySide && tab == Tab.SOURCE && selectedTab == Tab.TRANSLATION)
-            button.background = Ui.card(if (selected) Ui.green else android.graphics.Color.rgb(226, 237, 228))
+            button.background = Ui.card(if (selected) Ui.primary else Ui.secondary)
             button.setTextColor(if (selected) android.graphics.Color.WHITE else Ui.green)
         }
         confirmCrop.visibility = if (cropping) View.VISIBLE else View.GONE

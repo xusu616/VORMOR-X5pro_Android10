@@ -1,6 +1,5 @@
 package xusu616.vormor.scantranslate
 
-import android.app.Activity
 import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
@@ -22,7 +21,7 @@ import androidx.core.widget.NestedScrollView
 import xusu616.vormor.scantranslate.config.*
 import xusu616.vormor.scantranslate.service.StandbyService
 
-class SettingsActivity : Activity() {
+class SettingsActivity : WorkspaceActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) Ui.immersive(this)
@@ -33,6 +32,7 @@ class SettingsActivity : Activity() {
         val store = SettingsStore(this)
         val imageWorkspaceStore = ImageWorkspaceSettingsStore(this)
         val menuIconStyleStore = MenuIconStyleStore(this)
+        val themeModeStore = UiThemeModeStore(this)
         var draftMenuIconStyle = menuIconStyleStore.loadStyle()
         var writeSecrets = true
         val current = try { store.load() } catch (failure: SecretStorageException) {
@@ -102,6 +102,8 @@ class SettingsActivity : Activity() {
         ocrSection.addView(Ui.text(this, "AI 图片识别连续失败 5 次暂停；重新启动应用进程后重新计数，切换页面不重置。成功会清零，取消不计数。本地 OCR 不会因此上传图片。", 13f))
         val listener = choice(scanSection, "后台扫描键监听", arrayOf("Root（优先，阻塞等待）", "无障碍（备用，需系统启用）"), current.listenerMode.ordinal)
         val orientation = choice(interfaceSection, "横屏方向", arrayOf("默认方向", "翻转 180°"), if (current.reverseLandscape) 0 else 1)
+        val themeMode = choice(interfaceSection, "界面主题", UiThemeMode.entries.map { it.label }.toTypedArray(), themeModeStore.loadMode().ordinal)
+        interfaceSection.addView(Ui.text(this, "主题点击保存后生效；深色模式中的文字和线条图标使用浅色。", 13f))
         val iconStyleButton = Ui.button(this, "菜单图标：${draftMenuIconStyle.label}").apply {
             maxLines = 1
             contentDescription = "菜单图标风格：${draftMenuIconStyle.label}"
@@ -230,13 +232,16 @@ class SettingsActivity : Activity() {
                 showCaptureIndicator = captureIndicator.isChecked
             )
             try {
-                store.save(configured, writeSecrets)
+                if (configured != current) store.save(configured, writeSecrets)
                 imageWorkspaceStore.saveDisplayMode(ImageTextDisplayMode.entries[imageTextMode.selectedItemPosition])
                 menuIconStyleStore.saveStyle(draftMenuIconStyle)
+                themeModeStore.saveMode(UiThemeMode.entries[themeMode.selectedItemPosition])
                 if (configured.standbyEnabled) startForegroundService(Intent(this@SettingsActivity, StandbyService::class.java))
                 else stopService(Intent(this@SettingsActivity, StandbyService::class.java))
                 finish()
             } catch (failure: SecretStorageException) {
+                Ui.showDialog(AlertDialog.Builder(this@SettingsActivity).setMessage(failure.message).setPositiveButton("知道了", null))
+            } catch (failure: UiThemeWriteException) {
                 Ui.showDialog(AlertDialog.Builder(this@SettingsActivity).setMessage(failure.message).setPositiveButton("知道了", null))
             }
         } }, LinearLayout.LayoutParams(d(72), d(36)))

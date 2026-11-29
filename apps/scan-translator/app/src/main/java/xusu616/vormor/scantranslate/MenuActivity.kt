@@ -26,6 +26,12 @@ import java.util.concurrent.Executors
 
 /** Application menu, not a replacement for Android's Home or recent-app gestures. */
 class MenuActivity : Activity() {
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        Ui.applyTheme(this)
+        render()
+    }
+
     private lateinit var items: LinearLayout
     private lateinit var store: ShortcutStore
     private lateinit var iconStyleStore: MenuIconStyleStore
@@ -77,9 +83,8 @@ class MenuActivity : Activity() {
         fun builtInTile(label: String, systemIcon: Int, lineIcon: Int, action: () -> Unit) {
             val icon = if (iconStyle == MenuIconStyle.LINE) lineIcon else systemIcon
             val card = tile(label, icon, action)
-            if (iconStyle == MenuIconStyle.LINE) {
-                (card.getChildAt(0) as ImageView).setColorFilter(Ui.green)
-            }
+            // Built-in monochrome icons follow the palette; custom application images keep their colors.
+            (card.getChildAt(0) as ImageView).setColorFilter(Ui.green)
         }
         builtInTile("翻译", android.R.drawable.ic_menu_edit, R.drawable.menu_line_translate) { open(MainActivity::class.java) }
         builtInTile("扫描", android.R.drawable.ic_menu_camera, R.drawable.menu_line_scan) { open(MainActivity::class.java, MainActivity.MANUAL_SCAN_ACTION) }

@@ -48,6 +48,11 @@ import xusu616.vormor.scantranslate.vocab.VocabStore
 import xusu616.vormor.scantranslate.speech.SpeechPlayer
 
 class MainActivity : Activity() {
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        Ui.applyTheme(this)
+    }
+
     private lateinit var source: EditText
     private lateinit var result: TextView
     private lateinit var status: TextView

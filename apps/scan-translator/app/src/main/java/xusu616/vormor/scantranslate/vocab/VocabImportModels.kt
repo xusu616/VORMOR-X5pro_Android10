@@ -22,7 +22,8 @@ data class VocabImportResult(
     val addedWords: Int,
     val retainedWords: Int,
     val addedQuestions: Int,
-    val duplicateQuestions: Int
+    val duplicateQuestions: Int,
+    val libraryId: Long = 0
 )
 
 /** Validate external import data completely before opening its write transaction. */

@@ -1,8 +1,43 @@
 <resources>
     <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:forceDarkAllowed">false</item>
         <item name="android:fontFamily">sans</item>
         <item name="android:colorAccent">#216C5B</item>
+        <item name="uiBackground">#EDF2EC</item>
+        <item name="uiSurface">#FFFFFF</item>
+        <item name="uiPopupSurface">#FFFDF8</item>
+        <item name="uiInk">#1C2D28</item>
+        <item name="uiMuted">#65766E</item>
+        <item name="uiAccent">#216C5B</item>
+        <item name="android:windowBackground">?attr/uiBackground</item>
+        <item name="android:textColorPrimary">?attr/uiInk</item>
+        <item name="android:textColorSecondary">?attr/uiMuted</item>
+        <item name="android:textColorHint">?attr/uiMuted</item>
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:popupMenuStyle">@style/RoundedPopupMenu</item>
+        <item name="android:listPopupWindowStyle">@style/RoundedListPopupWindow</item>
+        <item name="android:spinnerStyle">@style/RoundedSpinner</item>
+        <item name="android:dropDownListViewStyle">@style/RoundedDropDownListView</item>
+        <item name="android:alertDialogTheme">@style/RoundedAlertDialogTheme</item>
+    </style>
+
+    <style name="DarkAppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:forceDarkAllowed">false</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#99DEC2</item>
+        <item name="uiBackground">#101916</item>
+        <item name="uiSurface">#1B2822</item>
+        <item name="uiPopupSurface">#24352C</item>
+        <item name="uiInk">#E7F1EB</item>
+        <item name="uiMuted">#AFC3B6</item>
+        <item name="uiAccent">#99DEC2</item>
+        <item name="android:windowBackground">?attr/uiBackground</item>
+        <item name="android:textColorPrimary">?attr/uiInk</item>
+        <item name="android:textColorSecondary">?attr/uiMuted</item>
+        <item name="android:textColorHint">?attr/uiMuted</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
         <item name="android:windowActionModeOverlay">true</item>
         <item name="android:popupMenuStyle">@style/RoundedPopupMenu</item>
         <item name="android:listPopupWindowStyle">@style/RoundedListPopupWindow</item>
@@ -42,5 +77,10 @@
         <item name="android:windowClipToOutline">true</item>
         <item name="android:dialogCornerRadius">16dp</item>
         <item name="android:windowFullscreen">true</item>
+        <item name="android:textColorPrimary">?attr/uiInk</item>
+        <item name="android:textColorSecondary">?attr/uiMuted</item>
+        <item name="android:textColorHint">?attr/uiMuted</item>
+        <item name="android:colorAccent">?attr/uiAccent</item>
+        <item name="android:colorBackground">?attr/uiPopupSurface</item>
     </style>
 </resources>

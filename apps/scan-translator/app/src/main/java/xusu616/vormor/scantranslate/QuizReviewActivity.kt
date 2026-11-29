@@ -1,6 +1,6 @@
 package xusu616.vormor.scantranslate
 
-import android.app.Activity
+import android.content.Intent
 import android.database.sqlite.SQLiteException
 import android.graphics.Color
 import android.os.Bundle
@@ -17,9 +17,10 @@ import java.util.concurrent.Executors
 import xusu616.vormor.scantranslate.vocab.QuizSession
 import xusu616.vormor.scantranslate.vocab.QuizSessionSnapshot
 import xusu616.vormor.scantranslate.vocab.ReviewRating
+import xusu616.vormor.scantranslate.vocab.ReviewSaveStatus
 import xusu616.vormor.scantranslate.vocab.VocabStore
 
-class QuizReviewActivity : Activity() {
+class QuizReviewActivity : WorkspaceActivity() {
     private lateinit var store: VocabStore
     private lateinit var progress: TextView
     private lateinit var prompt: TextView
@@ -40,6 +41,8 @@ class QuizReviewActivity : Activity() {
     private var renderedQuestionId: Long? = null
     private val choiceButtons = mutableListOf<Button>()
     private var wordId: Long? = null
+    private var selectionVersion: String? = null
+    private var checkingSources = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,6 +68,9 @@ class QuizReviewActivity : Activity() {
             maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
         }
         top.addView(progress, LinearLayout.LayoutParams(0, d(38), 1f))
+        top.addView(Ui.button(this, "词库").apply {
+            setOnClickListener { startActivity(Intent(this@QuizReviewActivity, VocabularyLibrariesActivity::class.java)) }
+        }, LinearLayout.LayoutParams(d(64), d(38)).apply { rightMargin = d(6) })
         refresh = Ui.button(this, "更新").apply { setOnClickListener { loadSession() } }
         top.addView(refresh, LinearLayout.LayoutParams(d(64), d(38)))
         root.addView(top)
@@ -105,14 +111,15 @@ class QuizReviewActivity : Activity() {
         val snapshot = pendingRestore
         busy = true; databaseFailure = false; saveMessage = ""; render()
         runDatabase({
-            if (snapshot == null) QuizSession(store.quizReviewItems(wordId)) else
-                QuizSession.restore(store.quizItemsByQuestionIds(snapshot.questionIds), snapshot)
+            val source = store.quizSourceSnapshot(wordId, snapshot?.questionIds)
+            val loaded = if (snapshot == null) QuizSession(source.items) else QuizSession.restore(source.items, snapshot)
+            loaded to source.selectionVersion
         }, onFailure = {
             busy = false; databaseFailure = true; session = null; render()
-        }) { loaded ->
-            session = loaded; pendingRestore = null; busy = false
+        }) { (loaded, version) ->
+            session = loaded; selectionVersion = version; pendingRestore = null; busy = false
             if (snapshot != null && loaded.remaining != snapshot.questionIds.size)
-                Toast.makeText(this, "已跳过离开期间删除的词条或题目", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "已跳过离开期间删除或停用来源的词条 / 题目", Toast.LENGTH_LONG).show()
             if (loaded.selectedIndex != null && !loaded.answerSaved)
                 saveMessage = "上次保存状态待核对，请点“重试保存”；已提交的进度不会再次评分。"
             render()
@@ -120,28 +127,38 @@ class QuizReviewActivity : Activity() {
     }
 
     private fun choose(index: Int) {
-        if (busy) return
+        if (busy || checkingSources) return
         val currentSession = checkNotNull(session)
         currentSession.selectAnswer(index)
         saveAnswer()
     }
 
     private fun saveAnswer() {
-        if (busy) return
+        if (busy || checkingSources) return
         val currentSession = checkNotNull(session)
         val item = checkNotNull(currentSession.current)
         val rating = checkNotNull(currentSession.rating)
         check(!currentSession.answerSaved)
         busy = true; saveMessage = "正在保存本词复习进度…"; render()
-        runDatabase({ store.saveQuizReview(item.entry.id, rating, item.expectedReviewCount) }, onFailure = {
+        runDatabase({ store.saveQuizAnswer(item.entry.id, item.question.id, rating, item.expectedReviewCount) }, onFailure = {
             busy = false; saveMessage = "保存失败，请检查存储后点“重试保存”。"; render()
         }) { saved ->
+            if (saved.status in setOf(ReviewSaveStatus.SOURCE_DISABLED, ReviewSaveStatus.ENTRY_REMOVED, ReviewSaveStatus.QUESTION_REMOVED)) {
+                val message = when (saved.status) {
+                    ReviewSaveStatus.SOURCE_DISABLED -> "当前题目的来源已停用，没有写入评分。"
+                    ReviewSaveStatus.ENTRY_REMOVED -> "此词已删除，没有写入评分。"
+                    ReviewSaveStatus.QUESTION_REMOVED -> "此题已删除，没有写入评分。"
+                    else -> error("必须是未评分的来源或内容变更结果")
+                }
+                Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+                pendingRestore = null; busy = false; loadSession()
+                return@runDatabase
+            }
             currentSession.markAnswerSaved(item.entry.id)
             saveMessage = when {
-                saved == null -> "此词已删除，没有写入复习进度。"
-                !saved.applied -> "此词进度已经更新，保留现有进度；本轮不重复评分。"
+                saved.status == ReviewSaveStatus.ALREADY_REVIEWED -> "此词进度已经更新，保留现有进度；本轮不重复评分。"
                 rating == ReviewRating.AGAIN -> "已按“忘记”保存，10 分钟后复习。"
-                else -> "已按“记得”保存，${saved.entry.intervalDays} 天后复习。"
+                else -> "已按“记得”保存，${checkNotNull(saved.entry).intervalDays} 天后复习。"
             }
             busy = false; render()
         }
@@ -150,7 +167,7 @@ class QuizReviewActivity : Activity() {
     private fun render() {
         val currentSession = session
         val item = currentSession?.current
-        refresh.isEnabled = !busy && (currentSession == null || currentSession.selectedIndex == null || currentSession.answerSaved)
+        refresh.isEnabled = !busy && !checkingSources && (currentSession == null || currentSession.selectedIndex == null || currentSession.answerSaved)
         if (currentSession == null || item == null) {
             renderedQuestionId = null; choices.removeAllViews(); choiceButtons.clear()
             next.visibility = View.GONE
@@ -160,12 +177,12 @@ class QuizReviewActivity : Activity() {
                 busy -> "读取中…"
                 (currentSession?.completed ?: 0) > 0 -> "本轮选择题已完成。"
                 wordId != null -> "这个词没有导入的选择题。"
-                else -> "没有到期且带选择题的词。"
+                else -> "启用的词库没有到期且带选择题的词。"
             }
             feedback.text = when {
                 databaseFailure -> "请检查存储空间，再点“更新”读取已保存的题库。"
                 (currentSession?.completed ?: 0) > 0 -> "本轮复习进度已处理。答错的词按“忘记”安排稍后复习，不会在本轮立即重复评分。"
-                else -> "在词典导入带 questions 的 JSON 题库后使用。答错按“忘记”、答对按“记得”保存同一词的复习进度；每词本轮只评一次。"
+                else -> "点“词库”选择启用的题库，或导入带 questions 的 JSON。答错按“忘记”、答对按“记得”保存同一词的复习进度；每词本轮只评一次。"
             }
             return
         }
@@ -199,13 +216,13 @@ class QuizReviewActivity : Activity() {
         }
         val selected = currentSession.selectedIndex
         for ((index, button) in choiceButtons.withIndex()) {
-            button.isEnabled = !busy && selected == null
+            button.isEnabled = !busy && !checkingSources && selected == null
             val correct = selected != null && index == item.question.answerIndex
             val wrong = selected != null && index == selected && !correct
             button.background = Ui.card(when {
-                correct -> Ui.green
-                wrong -> Color.rgb(253, 229, 229)
-                else -> Color.rgb(226, 237, 228)
+                correct -> Ui.primary
+                wrong -> Ui.errorSurface
+                else -> Ui.secondary
             })
             button.setTextColor(if (correct) Color.WHITE else Ui.ink)
         }
@@ -214,7 +231,7 @@ class QuizReviewActivity : Activity() {
             val explanation = item.question.explanation.ifEmpty { "题库未提供解析。" }
             "$outcome\n正确答案：${item.question.answerIndex + 1}. ${item.question.choices[item.question.answerIndex]}\n\n$explanation\n\n$saveMessage"
         }
-        next.isEnabled = !busy && selected != null
+        next.isEnabled = !busy && !checkingSources && selected != null
         next.text = when {
             busy -> "保存中…"
             selected == null -> "请选择答案"
@@ -254,7 +271,18 @@ class QuizReviewActivity : Activity() {
             selected.takeIf { it >= 0 }, state.getBoolean("quiz_answer_saved"))
     }
 
-    override fun onResume() { super.onResume(); Ui.applyOrientation(this); Ui.immersive(this) }
+    override fun onResume() {
+        super.onResume(); Ui.applyOrientation(this); Ui.immersive(this)
+        if (selectionVersion != null && !checkingSources) {
+            checkingSources = true; render()
+            runDatabase({ store.librarySelectionVersion() }, onFailure = {
+                checkingSources = false; databaseFailure = true; session = null; render()
+            }) { version ->
+                checkingSources = false
+                if (version != selectionVersion) { pendingRestore = null; loadSession() } else render()
+            }
+        }
+    }
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) Ui.immersive(this) }
     override fun onDestroy() {
         active = false; handler.removeCallbacksAndMessages(null)

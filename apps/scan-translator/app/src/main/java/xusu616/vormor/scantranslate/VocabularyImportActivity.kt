@@ -1,6 +1,5 @@
 package xusu616.vormor.scantranslate
 
-import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.database.sqlite.SQLiteException
@@ -12,11 +11,10 @@ import android.provider.OpenableColumns
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
-import android.view.ContextThemeWrapper
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
-import android.widget.PopupMenu
+import android.widget.CheckBox
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
@@ -32,9 +30,10 @@ import xusu616.vormor.scantranslate.vocab.VocabImportResult
 import xusu616.vormor.scantranslate.vocab.VocabStore
 import xusu616.vormor.scantranslate.vocab.VocabularyImportException
 import xusu616.vormor.scantranslate.vocab.VocabularyImportParser
+import xusu616.vormor.scantranslate.vocab.VocabularyLibraryIdentity
 
 /** Preview first, then commit one batch. Source documents are never copied or changed. */
-class VocabularyImportActivity : Activity() {
+class VocabularyImportActivity : WorkspaceActivity() {
     private lateinit var store: VocabStore
     private lateinit var path: EditText
     private lateinit var sourceLabel: TextView
@@ -46,6 +45,7 @@ class VocabularyImportActivity : Activity() {
     private lateinit var confirmButton: Button
     private lateinit var cancelButton: Button
     private lateinit var backButton: Button
+    private lateinit var enableAfterImport: CheckBox
     private val executor = Executors.newSingleThreadExecutor()
     private val handler = Handler(Looper.getMainLooper())
     private val readingInput = AtomicReference<InputStream?>()
@@ -56,7 +56,6 @@ class VocabularyImportActivity : Activity() {
     private var committing = false
     private var selectedUri: Uri? = null
     private var batch: ImportBatch? = null
-    private var packFiles = emptyList<File>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -78,8 +77,7 @@ class VocabularyImportActivity : Activity() {
         val controls = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         chooseButton = Ui.button(this, "选择 SD 上的文件").apply { setOnClickListener { chooseDocument() } }
         controls.addView(chooseButton, LinearLayout.LayoutParams(-1, d(38)))
-        packButton = Ui.button(this, "SD 词表：正在查找…").apply {
-            isEnabled = false
+        packButton = Ui.button(this, "已放入的词表 / 词库开关").apply {
             setOnClickListener { choosePlacedPack() }
         }
         controls.addView(packButton, LinearLayout.LayoutParams(-1, d(38)).apply { topMargin = d(4) })
@@ -92,7 +90,7 @@ class VocabularyImportActivity : Activity() {
             hint = "/storage/…/初中词表.json"
             textSize = 14f
             isSingleLine = true
-            setText(savedInstanceState?.getString("source_path").orEmpty())
+            setText(savedInstanceState?.getString("source_path") ?: intent.getStringExtra(EXTRA_SOURCE_PATH).orEmpty())
             contentDescription = "SD 词表文件的绝对路径"
             addTextChangedListener(object : TextWatcher {
                 override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
@@ -110,6 +108,11 @@ class VocabularyImportActivity : Activity() {
         controls.addView(path, LinearLayout.LayoutParams(-1, d(40)))
         parseButton = Ui.button(this, "解析预览", true).apply { setOnClickListener { parseSource() } }
         controls.addView(Ui.text(this, "UTF-8 · JSON / CSV / TSV\n最大 16 MiB、5 万词\n不联网，不复制进内部存储", 12f), LinearLayout.LayoutParams(-1, -2).apply { topMargin = d(6) })
+        enableAfterImport = CheckBox(this).apply {
+            text = "导入后启用此词库"; textSize = 15f
+            isChecked = true
+        }
+        controls.addView(enableAfterImport, LinearLayout.LayoutParams(-1, d(44)))
         val actions = LinearLayout(this)
         cancelButton = Ui.button(this, "取消").apply { setOnClickListener { leave() } }
         confirmButton = Ui.button(this, "确认导入", true).apply {
@@ -133,45 +136,15 @@ class VocabularyImportActivity : Activity() {
         root.addView(body, LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = d(6) })
         root.addView(actions, LinearLayout.LayoutParams(-1, d(38)).apply { topMargin = d(6) })
         setContentView(root)
-        findPlacedPacks()
+        if (savedInstanceState == null && intent.hasExtra(EXTRA_SOURCE_PATH)) handler.post { if (active) parseSource() }
     }
 
     override fun onResume() { super.onResume(); Ui.applyOrientation(this); Ui.immersive(this) }
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) Ui.immersive(this) }
 
-    private fun findPlacedPacks() {
-        val directory = File(filesDir, "vocabulary-packs")
-        executor.execute {
-            // Only the pack directory and one child level; no recursive scan of the user's SD card.
-            val files = directory.listFiles().orEmpty().flatMap { child ->
-                if (child.isDirectory) child.listFiles().orEmpty().toList() else listOf(child)
-            }.filter { file ->
-                file.isFile && file.canRead() && file.extension.lowercase(Locale.ROOT) in setOf("json", "csv", "tsv")
-            }.sortedBy { it.relativeTo(directory).path }
-            handler.post {
-                if (!active) return@post
-                packFiles = files
-                packButton.text = if (files.isEmpty()) "SD 词表：暂无文件" else "已放入的 SD 词表（${files.size}）"
-                packButton.contentDescription = packButton.text
-                setBusy()
-            }
-        }
-    }
-
     private fun choosePlacedPack() {
-        if (parsing || committing || packFiles.isEmpty()) return
-        val directory = File(filesDir, "vocabulary-packs")
-        PopupMenu(ContextThemeWrapper(this, R.style.WordPopupTheme), packButton).apply {
-            packFiles.forEachIndexed { index, file ->
-                menu.add(0, index, index, file.relativeTo(directory).path)
-            }
-            setOnMenuItemClickListener { item ->
-                path.setText(packFiles[item.itemId].absolutePath)
-                parseSource()
-                true
-            }
-            show()
-        }
+        if (parsing || committing) return
+        startActivity(Intent(this, VocabularyLibrariesActivity::class.java))
     }
 
     private fun chooseDocument() {
@@ -224,6 +197,7 @@ class VocabularyImportActivity : Activity() {
                     } finally { readingInput.compareAndSet(input, null) }
                 }
                 val summary = previewText(parsed)
+                val existingLibrary = store.libraries().firstOrNull { it.key == VocabularyLibraryIdentity.key(parsed) }
                 handler.post {
                     if (!active || generation != taskGeneration) return@post
                     batch = parsed
@@ -232,6 +206,7 @@ class VocabularyImportActivity : Activity() {
                     sourceLabel.text = source.name
                     status.text = "解析完成，尚未写入"
                     preview.text = summary
+                    enableAfterImport.isChecked = existingLibrary?.enabled ?: true
                 }
             } catch (failure: VocabularyImportException) {
                 parseFailed(taskGeneration, failure.message.orEmpty())
@@ -278,7 +253,8 @@ class VocabularyImportActivity : Activity() {
             append("词条：${parsed.words.size} 条 · 不同单词：$uniqueCount 个\n")
             append("文件内重复：${parsed.words.size - uniqueCount} 条 · 选择题：$questionCount 道\n")
             if (missingMeanings > 0) append("未填释义：$missingMeanings 条\n")
-            append("\n确认后一次性导入。已有单词保留原释义和复习进度；重复题目不会重复加入。\n\n")
+            append("\n确认后一次性导入并建立此词库的关联。已有单词保留原释义和复习进度；重复题目不会重复加入。")
+            append("原有未分类中的匹配词条和题目会归入本词库，之后可以独立启用或禁用。\n\n")
             append("前 ${minOf(12, parsed.words.size)} 条样本：\n")
             parsed.words.take(12).forEach { word ->
                 append("\n${word.word}  ${word.meaning.take(160).ifEmpty { "（无释义）" }}")
@@ -302,12 +278,13 @@ class VocabularyImportActivity : Activity() {
     private fun confirmImport() {
         if (parsing || committing) return
         val confirmed = batch ?: return
+        val enabled = enableAfterImport.isChecked
         committing = true
         setBusy()
         status.text = "正在提交整批词条，请等待…"
         executor.execute {
             try {
-                val result = store.importWords(confirmed.words, confirmed.title)
+                val result = store.importWords(confirmed.words, confirmed.title, enableLibrary = enabled)
                 handler.post {
                     if (!active) return@post
                     committing = false
@@ -335,7 +312,8 @@ class VocabularyImportActivity : Activity() {
 
     private fun setBusy() {
         chooseButton.isEnabled = !parsing && !committing
-        packButton.isEnabled = !parsing && !committing && packFiles.isNotEmpty()
+        packButton.isEnabled = !parsing && !committing
+        enableAfterImport.isEnabled = !parsing && !committing
         path.isEnabled = !parsing && !committing
         parseButton.isEnabled = !parsing && !committing
         confirmButton.isEnabled = !parsing && !committing && batch != null
@@ -395,6 +373,7 @@ class VocabularyImportActivity : Activity() {
 
     companion object {
         private const val CHOOSE_FILE = 1
+        const val EXTRA_SOURCE_PATH = "vocabulary_source_path"
         private const val FORMAT_HELP = "支持 UTF-8 JSON 词表 / 选择题，或带 word、meaning 表头的 CSV、TSV。\n\n" +
             "JSON 使用 title 和 words；每个词条可包含 questions。独立题库也可使用 questions，每题带 word。" +
             "answerIndex 从 0 开始。\n\n请选择 SD 文件或填写应用已可读的绝对路径。解析和预览不会写入词库。"

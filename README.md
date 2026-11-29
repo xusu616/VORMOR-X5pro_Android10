@@ -10,11 +10,11 @@
 
 设置使用独立菜单图标，按“翻译/API、OCR、扫描、界面”分为四组；顶部按钮跳转章节，底部沿屏幕长轴的滑条控制页面滚动。主界面侧栏移除设置，只保留“收起、扫描、图片、停用／待命”四个等高按钮；图片页的五个操作按钮和拍照页的三个按钮也均分可用高度。
 
-译笔 0.3.0 发布标签为 `scan-translator-v0.3.0`，发布页为 [GitHub](https://github.com/xusu616/VORMOR-X5pro_Android10/releases/tag/scan-translator-v0.3.0) 和 [GitLab](https://gitlab.com/xusu616/VORMOR-X5pro/-/releases/scan-translator-v0.3.0)。应用内更新的双源选择、下载校验和安装流程见 [更新说明](apps/scan-translator/docs/UPDATES.md)。
+译笔 0.3.2 发布标签为 `scan-translator-v0.3.2`，新增词库开关、深色模式与同源语音密钥复用，并修复 DeepSeek 流式 WAV 播放。发布页为 [GitHub](https://github.com/xusu616/VORMOR-X5pro_Android10/releases/tag/scan-translator-v0.3.2) 和 [GitLab](https://gitlab.com/xusu616/VORMOR-X5pro/-/releases/scan-translator-v0.3.2)。应用内更新的双源选择、下载校验和安装流程见 [更新说明](apps/scan-translator/docs/UPDATES.md)。
 
 SD p3 上的中英量化 TTS 模型已完成 ARMv7 实机短句合成：probe 耗时 **136894 ms**，采样峰值内存 **261.7 MiB**，输出 **1987 ms 的 PCM16 / 44100 Hz WAV**。这次合成约需 2 分 17 秒，明显较慢；未试听，不宣称实际发音质量已通过。使用路径为“背单词 → 发音设置 → 使用已安装的本地模型”，确认模型栏和音色后保存；无需 API 密钥，网络语音仍可选。详见 [发音说明](apps/scan-translator/docs/SPEECH.md) 与 [模型来源及无损部署](apps/scan-translator/docs/LOCAL-TTS-MODEL.md)。
 
-译笔本轮统一构建通过，**213 项 JVM 测试全部通过，release lint 为 0 errors／61 warnings／1 hint，14 项模型脚本测试全部通过**。冻结 7 帧旧／新路径六轮成图 SHA-256 一致，特征提取由 13 次减少到 7 次并复用 6 次；稳定两轮从 942／939 ms 降到 585／584 ms，约下降 38%，首轮另列。该结果只衡量此样本的回放拼接阶段，不能称整体 OCR 最快。另一次冻结 633×2482、8 条带 PNG 的单次云端合并请求已验收，原文为“使用微信扫一扫观看贴膜教程”；唯一网络请求 846 ms，probe 全程 1113 ms，没有独立翻译请求。真实连续滑扫仍需最终验收，具体测试边界见应用 README。
+译笔 0.3.0 统一构建通过，**213 项 JVM 测试全部通过，release lint 为 0 errors／61 warnings／1 hint，14 项模型脚本测试全部通过**。冻结 7 帧旧／新路径六轮成图 SHA-256 一致，特征提取由 13 次减少到 7 次并复用 6 次；稳定两轮从 942／939 ms 降到 585／584 ms，约下降 38%，首轮另列。该结果只衡量此样本的回放拼接阶段，不能称整体 OCR 最快。另一次冻结 633×2482、8 条带 PNG 的单次云端合并请求已验收，原文为“使用微信扫一扫观看贴膜教程”；唯一网络请求 846 ms，probe 全程 1113 ms，没有独立翻译请求。真实连续滑扫仍需最终验收，具体测试边界见应用 README。
 
 ## 已验证与已知问题
 
