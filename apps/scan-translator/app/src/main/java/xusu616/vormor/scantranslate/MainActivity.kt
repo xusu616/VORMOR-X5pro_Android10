@@ -305,9 +305,9 @@ class MainActivity : Activity() {
         val theme = android.view.ContextThemeWrapper(this, R.style.WordPopupTheme)
         android.widget.PopupMenu(theme, anchor).apply {
             menu.add(0, 0, 0, "复制 $word")
-            if (!capturing) menu.add(0, 1, 1, "编辑原文")
-            menu.add(0, 2, 2, "加入生词")
-            menu.add(0, 3, 3, "朗读 $word")
+            menu.add(0, 2, 1, "加入生词")
+            menu.add(0, 3, 2, "朗读 $word")
+            if (!capturing) menu.add(0, 1, 3, "编辑原文")
             setOnMenuItemClickListener { item ->
             when (item.itemId) {
             0 -> getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("单词", word))

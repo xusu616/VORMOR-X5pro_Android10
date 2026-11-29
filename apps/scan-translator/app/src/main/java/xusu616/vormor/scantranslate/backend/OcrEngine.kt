@@ -1,7 +1,6 @@
 package xusu616.vormor.scantranslate.backend
 
 import android.content.Context
-import android.content.SharedPreferences
 import android.graphics.Bitmap
 import com.googlecode.tesseract.android.TessBaseAPI
 import java.io.ByteArrayOutputStream
@@ -19,7 +18,8 @@ import xusu616.vormor.scantranslate.config.ModelStorage
 import xusu616.vormor.scantranslate.config.OcrLayout
 
 /** Call on a worker thread. Each local recognition releases its native model memory. */
-class OcrEngine(context: Context) {
+class OcrEngine internal constructor(context: Context, private val aiGuard: AiOcrSessionGuard) {
+    constructor(context: Context) : this(context, processAiGuard)
     private val context = context.applicationContext
     private val modelDirectories = ModelDirectories(this.context)
     private val working = AtomicBoolean(false)
@@ -90,7 +90,7 @@ class OcrEngine(context: Context) {
                             translationTarget: String?): RecognitionResult {
         val endpoint = OcrAiFallbackPolicy.validate(api)
         val fingerprint = OcrAiFallbackPolicy.fingerprint(api, endpoint)
-        val attempt = beginAiOcrAttempt(context, fingerprint)
+        val attempt = aiGuard.begin(fingerprint)
         // A paused request must stop before allocating/encoding the image payload.
         val image = jpeg(bitmap)
         checkCancelled()
@@ -110,17 +110,16 @@ class OcrEngine(context: Context) {
         } catch (failure: BackendException) {
             // A cancellation racing with an HTTP failure is still a cancellation.
             checkCancelled()
-            val state = completeAiOcrAttempt(context, attempt, AiOcrOutcome.FAILURE)
+            val state = aiGuard.complete(attempt, AiOcrOutcome.FAILURE)
             if (state.paused) {
-                throw BackendException("AI OCR 已连续失败 5 次，已暂停；请检查配置后在设置中重置。最近错误：${failure.message}")
+                throw BackendException("AI OCR 已连续失败 5 次，本次运行已暂停；重新启动应用后可再尝试。最近错误：${failure.message}")
             }
             throw failure
         } finally {
             activeAi = null
             client.close()
         }
-        // A preferences I/O failure is not an unsuccessful HTTP/OCR operation.
-        completeAiOcrAttempt(context, attempt, AiOcrOutcome.SUCCESS)
+        aiGuard.complete(attempt, AiOcrOutcome.SUCCESS)
         return result
     }
 
@@ -263,50 +262,9 @@ class OcrEngine(context: Context) {
     private data class Model(val name: String, val bytes: Long, val sha256: String)
 
     companion object {
-        private const val AI_GUARD_PREFERENCES = "ocr_ai_guard"
-        private val aiGuardLock = Any()
-
-        /** Does not clear provider settings, API keys, models, or application data. */
-        fun resetAiOcrFailures(context: Context) {
-            synchronized(aiGuardLock) {
-                val preferences = context.getSharedPreferences(AI_GUARD_PREFERENCES, Context.MODE_PRIVATE)
-                saveAiGuard(preferences, readAiGuard(preferences).reset())
-            }
-        }
-
-        fun aiOcrFailureCount(context: Context): Int = synchronized(aiGuardLock) {
-            readAiGuard(context.getSharedPreferences(AI_GUARD_PREFERENCES, Context.MODE_PRIVATE)).failures
-        }
-
-        private fun beginAiOcrAttempt(context: Context, fingerprint: String): AiOcrAttempt = synchronized(aiGuardLock) {
-            val preferences = context.getSharedPreferences(AI_GUARD_PREFERENCES, Context.MODE_PRIVATE)
-            val previous = readAiGuard(preferences)
-            val state = previous.withConfiguration(fingerprint)
-            if (state != previous) saveAiGuard(preferences, state)
-            if (state.paused) throw BackendException("AI OCR 已连续失败 5 次，已暂停；请检查配置后在设置中重置")
-            AiOcrAttempt(state.fingerprint, state.epoch)
-        }
-
-        private fun completeAiOcrAttempt(context: Context, attempt: AiOcrAttempt, outcome: AiOcrOutcome): AiOcrGuardState = synchronized(aiGuardLock) {
-            val preferences = context.getSharedPreferences(AI_GUARD_PREFERENCES, Context.MODE_PRIVATE)
-            val previous = readAiGuard(preferences)
-            val state = previous.record(attempt, outcome)
-            if (state != previous) saveAiGuard(preferences, state)
-            state
-        }
-
-        private fun readAiGuard(preferences: SharedPreferences) = AiOcrGuardState(
-            preferences.getString("fingerprint", "")!!,
-            preferences.getInt("failures", 0),
-            preferences.getLong("epoch", 0)
-        )
-
-        private fun saveAiGuard(preferences: SharedPreferences, state: AiOcrGuardState) {
-            if (!preferences.edit().putString("fingerprint", state.fingerprint)
-                    .putInt("failures", state.failures).putLong("epoch", state.epoch).commit()) {
-                throw BackendException("无法保存 AI OCR 暂停状态，请检查设备存储空间后重试")
-            }
-        }
+        // Allocated once per process, shared by scan and image workspaces. Old persisted
+        // pause records are neither read nor deleted; no user configuration is changed.
+        private val processAiGuard = AiOcrSessionGuard()
 
         private val MODELS = listOf(
             Model("chi_sim.traineddata", 2469156,

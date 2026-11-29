@@ -16,6 +16,8 @@
         <activity android:name=".ScanCaptureReviewActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" />
         <activity android:name=".VocabularyActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" />
         <activity android:name=".StudyActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" />
+        <activity android:name=".QuizReviewActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" />
+        <activity android:name=".VocabularyImportActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" />
         <activity android:name=".TtsSettingsActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" />
         <activity android:name=".ImageTranslateActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:configChanges="orientation|screenSize" android:exported="false" />
         <activity android:name=".ImageCameraActivity" android:theme="@style/ImmersiveAppTheme" android:screenOrientation="reverseLandscape" android:exported="false" />

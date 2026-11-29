@@ -7,11 +7,13 @@ android {
     namespace 'xusu616.vormor.scantranslate'
     compileSdk 36
     defaultConfig {
-        applicationId 'xusu616.vormor.scantranslate'
+        // Device UI checks use their own package and storage, never the user's app.
+        applicationId project.hasProperty('isolatedDeviceChecks') ?
+            'xusu616.vormor.scantranslate.validation' : 'xusu616.vormor.scantranslate'
         minSdk 29
         targetSdk 29
-        versionCode 3
-        versionName '0.3.0'
+        versionCode 4
+        versionName '0.3.1'
         ndk { abiFilters 'armeabi-v7a', 'arm64-v8a' }
     }
     compileOptions {

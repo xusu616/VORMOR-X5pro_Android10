@@ -57,6 +57,10 @@ class StudyActivity : Activity() {
             maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
         }
         top.addView(progress, LinearLayout.LayoutParams(0, d(38), 1f))
+        top.addView(Ui.button(this, "选择题").apply {
+            maxLines = 1
+            setOnClickListener { startActivity(Intent(this@StudyActivity, QuizReviewActivity::class.java)) }
+        }, LinearLayout.LayoutParams(d(82), d(38)).apply { rightMargin = d(6) })
         top.addView(Ui.button(this, "发音设置").apply {
             maxLines = 1
             setOnClickListener { startActivity(Intent(this@StudyActivity, TtsSettingsActivity::class.java)) }

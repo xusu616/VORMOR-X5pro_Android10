@@ -86,7 +86,9 @@ def package(apk, build_tools, model_directory, output, expected_certificate):
                     digest.update(block)
             if received != entry["bytes"] or digest.hexdigest() != entry["sha256"]:
                 raise ValueError("Packaged model changed from the pinned manifest")
-    support = ["README.md", "docs/SPEECH.md", "docs/LOCAL-TTS-MODEL.md", "docs/UPDATES.md", "docs/releases/" + version_name + ".md",
+    support = ["README.md", "docs/SPEECH.md", "docs/LOCAL-TTS-MODEL.md", "docs/UPDATES.md",
+               "docs/VOCABULARY-IMPORT.md", "docs/VOCABULARY-SOURCES.md", "tools/fetch-vocabulary-packs.py",
+               "tools/test_vocabulary_packs.py", "docs/releases/" + version_name + ".md",
                "docs/models/default-vits.manifest.json", "tools/deploy-default-vits.py",
                "tools/fetch-default-vits-model.py", "tools/model_bundle.py", "tools/fetch-sherpa-tts.ps1",
                "tools/package-release.py", "tools/inspect_onnx.py", "tools/test_model_scripts.py",

@@ -27,7 +27,7 @@ internal object OcrAiFallbackPolicy {
         return endpoint
     }
 
-    /** Only the digest is persisted. Length prefixes avoid delimiter collisions. */
+    /** Only the digest enters the session guard. Length prefixes avoid delimiter collisions. */
     fun fingerprint(api: ApiSettings, endpoint: URL): String {
         val digest = MessageDigest.getInstance("SHA-256")
         val parts = listOf(endpoint.toExternalForm(), api.model.trim(), api.visionModel.trim(), api.apiKey.trim())
@@ -44,7 +44,7 @@ internal object OcrAiFallbackPolicy {
 internal data class AiOcrAttempt(val fingerprint: String, val epoch: Long)
 internal enum class AiOcrOutcome { SUCCESS, FAILURE, CANCELLED }
 
-/** Pure state transitions shared by the persistent guard and its JVM tests. */
+/** Pure state transitions shared by the process guard and its JVM tests. */
 internal data class AiOcrGuardState(
     val fingerprint: String = "",
     val failures: Int = 0,
@@ -54,8 +54,6 @@ internal data class AiOcrGuardState(
 
     fun withConfiguration(value: String): AiOcrGuardState =
         if (value == fingerprint) this else AiOcrGuardState(value, 0, epoch + 1)
-
-    fun reset(): AiOcrGuardState = copy(failures = 0, epoch = epoch + 1)
 
     fun record(attempt: AiOcrAttempt, outcome: AiOcrOutcome): AiOcrGuardState {
         if (attempt.fingerprint != fingerprint || attempt.epoch != epoch || outcome == AiOcrOutcome.CANCELLED) return this

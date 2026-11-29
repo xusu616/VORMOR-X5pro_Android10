@@ -57,16 +57,12 @@ class OcrAiFallbackPolicyTest {
         assertEquals(state, state.record(AiOcrAttempt("provider", 2), AiOcrOutcome.CANCELLED))
     }
 
-    @Test fun configChangesAndManualResetIgnoreStaleInFlightResults() {
+    @Test fun configChangesIgnoreStaleInFlightResults() {
         val old = AiOcrGuardState("provider", 4, 2)
         val attempt = AiOcrAttempt(old.fingerprint, old.epoch)
         val changed = old.withConfiguration("new-provider")
         assertEquals(0, changed.failures)
         assertEquals(changed, changed.record(attempt, AiOcrOutcome.FAILURE))
-        val reset = old.reset()
-        assertEquals(0, reset.failures)
-        assertEquals(reset, reset.record(attempt, AiOcrOutcome.SUCCESS))
-        assertEquals(reset, reset.record(attempt, AiOcrOutcome.FAILURE))
     }
 
     @Test fun preflightRejectsMissingDeepSeekKeyAndInvalidModelsBeforeAnyAttempt() {

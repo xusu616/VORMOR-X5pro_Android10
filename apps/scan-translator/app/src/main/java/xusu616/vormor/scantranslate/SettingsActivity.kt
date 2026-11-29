@@ -7,6 +7,7 @@ import android.os.Bundle
 import android.provider.Settings
 import android.text.InputType
 import android.view.Gravity
+import android.view.ContextThemeWrapper
 import android.view.View
 import android.widget.CheckBox
 import android.widget.EditText
@@ -14,12 +15,12 @@ import android.widget.LinearLayout
 import android.widget.HorizontalScrollView
 import android.widget.Spinner
 import android.widget.ArrayAdapter
+import android.widget.PopupMenu
 import android.widget.Toast
 import android.widget.SeekBar
 import androidx.core.widget.NestedScrollView
 import xusu616.vormor.scantranslate.config.*
 import xusu616.vormor.scantranslate.service.StandbyService
-import xusu616.vormor.scantranslate.backend.OcrEngine
 
 class SettingsActivity : Activity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -31,6 +32,8 @@ class SettingsActivity : Activity() {
         Ui.applyOrientation(this)
         val store = SettingsStore(this)
         val imageWorkspaceStore = ImageWorkspaceSettingsStore(this)
+        val menuIconStyleStore = MenuIconStyleStore(this)
+        var draftMenuIconStyle = menuIconStyleStore.loadStyle()
         var writeSecrets = true
         val current = try { store.load() } catch (failure: SecretStorageException) {
             writeSecrets = false
@@ -96,19 +99,35 @@ class SettingsActivity : Activity() {
             isChecked = current.ocrUseAiFallback
         }
         ocrSection.addView(reuseAi)
-        ocrSection.addView(Ui.text(this, "沿用 AI 的图片识别连续失败 5 次后暂停调用；成功会清零，取消不计数。本地 OCR 不会因此上传图片。", 13f))
-        ocrSection.addView(Ui.button(this, "重置 AI OCR 失败次数并恢复调用").apply {
-            setOnClickListener {
-                try {
-                    OcrEngine.resetAiOcrFailures(this@SettingsActivity)
-                    Toast.makeText(this@SettingsActivity, "已恢复 AI OCR 调用", Toast.LENGTH_SHORT).show()
-                } catch (failure: xusu616.vormor.scantranslate.backend.BackendException) {
-                    Toast.makeText(this@SettingsActivity, failure.message, Toast.LENGTH_LONG).show()
-                }
-            }
-        }, LinearLayout.LayoutParams(-1, d(42)))
+        ocrSection.addView(Ui.text(this, "AI 图片识别连续失败 5 次暂停；重新启动应用进程后重新计数，切换页面不重置。成功会清零，取消不计数。本地 OCR 不会因此上传图片。", 13f))
         val listener = choice(scanSection, "后台扫描键监听", arrayOf("Root（优先，阻塞等待）", "无障碍（备用，需系统启用）"), current.listenerMode.ordinal)
-        val orientation = choice(interfaceSection, "横屏方向", arrayOf("默认方向（与初版相反）", "翻转 180°（另一手使用）"), if (current.reverseLandscape) 0 else 1)
+        val orientation = choice(interfaceSection, "横屏方向", arrayOf("默认方向", "翻转 180°"), if (current.reverseLandscape) 0 else 1)
+        val iconStyleButton = Ui.button(this, "菜单图标：${draftMenuIconStyle.label}").apply {
+            maxLines = 1
+            contentDescription = "菜单图标风格：${draftMenuIconStyle.label}"
+        }
+        iconStyleButton.setOnClickListener { anchor ->
+            PopupMenu(ContextThemeWrapper(this@SettingsActivity, R.style.WordPopupTheme), anchor).apply {
+                for (style in MenuIconStyle.entries) {
+                    menu.add(0, style.ordinal, style.ordinal, style.label).apply {
+                        isCheckable = true
+                        isChecked = style == draftMenuIconStyle
+                        setOnMenuItemClickListener {
+                            // Selection remains a draft until the page's Save action succeeds.
+                            draftMenuIconStyle = style
+                            iconStyleButton.text = "菜单图标：${style.label}"
+                            iconStyleButton.contentDescription = "菜单图标风格：${style.label}"
+                            true
+                        }
+                    }
+                }
+                menu.setGroupCheckable(0, true, true)
+                setOnDismissListener { Ui.immersive(this@SettingsActivity) }
+                show()
+            }
+        }
+        interfaceSection.addView(iconStyleButton, LinearLayout.LayoutParams(-1, d(42)))
+        interfaceSection.addView(Ui.text(this, "菜单图标风格点击保存后生效，返回不会保存本次选择。", 13f))
         val storage = choice(ocrSection, "离线模型位置", arrayOf("SD p3（Apps2SD，需要 Root）", "应用内部存储"), current.modelStorage.ordinal)
         ocrSection.addView(Ui.text(this, "SD 模型目录：/data/sdext2/scan-translator/ocr-models\n这里是真正的 SD 分区，不是 /sdcard 的 2 GiB 数据镜像。", 13f))
         val camera = field(scanSection, "扫描镜头 ID", current.cameraId.toString()).apply { inputType = InputType.TYPE_CLASS_NUMBER }
@@ -213,6 +232,7 @@ class SettingsActivity : Activity() {
             try {
                 store.save(configured, writeSecrets)
                 imageWorkspaceStore.saveDisplayMode(ImageTextDisplayMode.entries[imageTextMode.selectedItemPosition])
+                menuIconStyleStore.saveStyle(draftMenuIconStyle)
                 if (configured.standbyEnabled) startForegroundService(Intent(this@SettingsActivity, StandbyService::class.java))
                 else stopService(Intent(this@SettingsActivity, StandbyService::class.java))
                 finish()
@@ -220,7 +240,12 @@ class SettingsActivity : Activity() {
                 Ui.showDialog(AlertDialog.Builder(this@SettingsActivity).setMessage(failure.message).setPositiveButton("知道了", null))
             }
         } }, LinearLayout.LayoutParams(d(72), d(36)))
-        root.addView(top)
+        val header = LinearLayout(this).apply { this.orientation = LinearLayout.VERTICAL }
+        header.addView(top, LinearLayout.LayoutParams(-1, d(36)))
+        val headerContainer = android.widget.FrameLayout(this).apply {
+            addView(header, android.widget.FrameLayout.LayoutParams(-1, d(76)))
+        }
+        root.addView(headerContainer, LinearLayout.LayoutParams(-1, d(76)))
         val scroll = ControlledScrollView(this).apply { addView(content) }
         val chapters = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         for ((label, group) in sections) {
@@ -232,10 +257,12 @@ class SettingsActivity : Activity() {
                 rightMargin = d(6)
             })
         }
-        root.addView(HorizontalScrollView(this).apply {
+        header.addView(HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
             addView(chapters)
         }, LinearLayout.LayoutParams(-1, d(36)).apply { topMargin = d(4) })
+        val headerController = SettingsHeaderController(headerContainer, header, d(76))
+        scroll.onPositionMoved = headerController::onPositionMoved
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         val positionRow = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
         positionRow.addView(Ui.text(this, "滚动", 12f), LinearLayout.LayoutParams(d(36), -2))
@@ -248,6 +275,7 @@ class SettingsActivity : Activity() {
         positionRow.addView(positionLabel, LinearLayout.LayoutParams(d(44), -2))
         root.addView(positionRow, LinearLayout.LayoutParams(-1, d(36)))
         var draggingPosition = false
+        val sliderDirection = SettingsSliderDirection(positionSlider.progress)
         fun maximumScroll(): Int = maxOf(0, content.height - scroll.height)
         fun syncPosition() {
             val maximum = maximumScroll()
@@ -258,11 +286,15 @@ class SettingsActivity : Activity() {
         }
         positionSlider.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                // Programmatic sync never issues another scroll request.
-                if (fromUser) scroll.scrollToPosition(SettingsScrollPosition.toScroll(progress, maximumScroll()))
+                // Layout changes alter the range; only the user's progress change steers the header.
+                val direction = sliderDirection.progressChanged(progress, fromUser)
+                if (direction != null) {
+                    scroll.scrollToPosition(SettingsScrollPosition.toScroll(progress, maximumScroll()), direction)
+                }
             }
             override fun onStartTrackingTouch(seekBar: SeekBar) {
                 draggingPosition = true
+                sliderDirection.start(seekBar.progress)
                 scroll.stopMotion()
             }
             override fun onStopTrackingTouch(seekBar: SeekBar) { draggingPosition = false; syncPosition() }

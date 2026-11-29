@@ -2,6 +2,7 @@ package xusu616.vormor.scantranslate
 
 import android.Manifest
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -16,6 +17,7 @@ import android.view.Gravity
 import android.view.View
 import android.widget.Button
 import android.widget.FrameLayout
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.PopupMenu
 import android.widget.ScrollView
@@ -40,6 +42,7 @@ import xusu616.vormor.scantranslate.config.ImageTextDisplayMode
 import xusu616.vormor.scantranslate.config.ImageWorkspaceSettingsStore
 import xusu616.vormor.scantranslate.config.SecretStorageException
 import xusu616.vormor.scantranslate.config.SettingsStore
+import xusu616.vormor.scantranslate.speech.SpeechPlayer
 
 /** Image-only workspace. Current input/crop live in memory; no image history is retained. */
 class ImageTranslateActivity : Activity() {
@@ -88,6 +91,7 @@ class ImageTranslateActivity : Activity() {
     private var translationText = ""
     private var pendingCameraUri: Uri? = null
     private var requestedCamera = false
+    private var speechPlayer: SpeechPlayer? = null
     private val inputDirectory get() = File(cacheDir, "image-input")
     private val cameraFile get() = File(inputDirectory, "camera.jpg")
 
@@ -524,8 +528,40 @@ class ImageTranslateActivity : Activity() {
     }
 
     private fun showWord(anchor: View, word: String) {
-        PopupMenu(this, anchor).apply {
+        val theme = android.view.ContextThemeWrapper(this, R.style.WordPopupTheme)
+        PopupMenu(theme, anchor).apply {
             menu.add("复制 $word").setOnMenuItemClickListener { copyText(word); true }
+            menu.add("加入生词").setOnMenuItemClickListener {
+                startActivity(Intent(this@ImageTranslateActivity, VocabularyActivity::class.java)
+                    .putExtra(VocabularyActivity.EXTRA_WORD, word))
+                true
+            }
+            menu.add("朗读 $word").setOnMenuItemClickListener {
+                val player = speechPlayer ?: SpeechPlayer(this@ImageTranslateActivity,
+                    onState = { message -> runOnUiThread { if (!isDestroyed) status.text = message } },
+                    onError = { message -> runOnUiThread { if (!isDestroyed) {
+                        status.text = message
+                        Toast.makeText(this@ImageTranslateActivity, message, Toast.LENGTH_LONG).show()
+                    } } }).also { speechPlayer = it }
+                player.speak(word)
+                true
+            }
+            menu.add("编辑原文").setOnMenuItemClickListener {
+                val editor = EditText(this@ImageTranslateActivity).apply {
+                    setText(sourceText); setTextColor(Ui.ink)
+                }
+                Ui.showDialog(AlertDialog.Builder(this@ImageTranslateActivity)
+                    .setTitle("编辑原文").setView(editor)
+                    .setPositiveButton("保存") { _, _ ->
+                        val edited = editor.text.toString()
+                        if (edited != sourceText) {
+                            cancelTask(); sourceText = edited; translationText = ""
+                            selectedTab = Tab.SOURCE; render()
+                        }
+                    }.setNegativeButton("取消", null))
+                true
+            }
+            setOnDismissListener { Ui.immersive(this@ImageTranslateActivity) }
             show()
         }
     }
@@ -540,7 +576,10 @@ class ImageTranslateActivity : Activity() {
         }
     }
     override fun onWindowFocusChanged(hasFocus: Boolean) { super.onWindowFocusChanged(hasFocus); if (hasFocus) Ui.immersive(this) }
-    override fun onPause() { cancelTask(); super.onPause() }
+    override fun onPause() {
+        cancelTask(); speechPlayer?.close(); speechPlayer = null
+        super.onPause()
+    }
     override fun onSaveInstanceState(outState: Bundle) {
         outState.putString("camera_uri", pendingCameraUri?.toString())
         outState.putBoolean("camera_requested", requestedCamera)

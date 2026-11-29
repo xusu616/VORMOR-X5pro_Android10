@@ -43,7 +43,8 @@ class TranslatorApp : Application(), Application.ActivityLifecycleCallbacks {
     private fun usesImmersiveWorkspace(activity: Activity?): Boolean =
         activity is MainActivity || activity is MenuActivity || activity is SettingsActivity ||
             activity is ScanCaptureReviewActivity || activity is ImageTranslateActivity || activity is ImageCameraActivity ||
-            activity is VocabularyActivity || activity is StudyActivity || activity is TtsSettingsActivity || activity is UpdateActivity
+            activity is VocabularyActivity || activity is StudyActivity || activity is TtsSettingsActivity || activity is UpdateActivity ||
+            activity is VocabularyImportActivity || activity is QuizReviewActivity
     override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) = Unit
     override fun onActivityStarted(activity: Activity) = Unit
     override fun onActivityStopped(activity: Activity) = Unit

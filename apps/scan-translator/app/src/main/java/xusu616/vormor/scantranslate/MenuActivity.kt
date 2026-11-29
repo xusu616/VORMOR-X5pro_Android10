@@ -18,6 +18,8 @@ import android.widget.PopupMenu
 import android.widget.ScrollView
 import android.widget.FrameLayout
 import android.widget.Toast
+import xusu616.vormor.scantranslate.config.MenuIconStyle
+import xusu616.vormor.scantranslate.config.MenuIconStyleStore
 import java.io.IOException
 import java.util.UUID
 import java.util.concurrent.Executors
@@ -26,6 +28,7 @@ import java.util.concurrent.Executors
 class MenuActivity : Activity() {
     private lateinit var items: LinearLayout
     private lateinit var store: ShortcutStore
+    private lateinit var iconStyleStore: MenuIconStyleStore
     private var editing: AppShortcut? = null
     private var selectedIcon = ""
     private var pendingLabel = ""
@@ -42,6 +45,7 @@ class MenuActivity : Activity() {
         super.onCreate(savedInstanceState)
         Ui.applyOrientation(this)
         store = ShortcutStore(this)
+        iconStyleStore = MenuIconStyleStore(this)
         savedInstanceState?.let {
             selectedIcon = it.getString("draft_icon", "")
             pendingLabel = it.getString("draft_label", ""); pendingPackage = it.getString("draft_package", "")
@@ -69,15 +73,23 @@ class MenuActivity : Activity() {
         renderVersion++
         items.removeAllViews()
         iconBitmaps.forEach(Bitmap::recycle); iconBitmaps.clear()
-        tile("翻译", android.R.drawable.ic_menu_edit) { open(MainActivity::class.java) }
-        tile("扫描", android.R.drawable.ic_menu_camera) { open(MainActivity::class.java, MainActivity.MANUAL_SCAN_ACTION) }
-        tile("图片", android.R.drawable.ic_menu_gallery) { open(ImageTranslateActivity::class.java) }
-        tile("设置", android.R.drawable.ic_menu_preferences) { open(SettingsActivity::class.java) }
-        tile("更新", android.R.drawable.ic_popup_sync) { open(UpdateActivity::class.java) }
-        tile(if (xusu616.vormor.scantranslate.config.SettingsStore(this).isStandbyEnabled()) "停用" else "待命",
-            android.R.drawable.ic_lock_idle_alarm) { open(MainActivity::class.java, MainActivity.TOGGLE_STANDBY_ACTION) }
-        tile("生词", android.R.drawable.ic_menu_agenda) { open(VocabularyActivity::class.java) }
-        tile("背单词", android.R.drawable.ic_menu_recent_history) { open(StudyActivity::class.java) }
+        val iconStyle = iconStyleStore.loadStyle()
+        fun builtInTile(label: String, systemIcon: Int, lineIcon: Int, action: () -> Unit) {
+            val icon = if (iconStyle == MenuIconStyle.LINE) lineIcon else systemIcon
+            val card = tile(label, icon, action)
+            if (iconStyle == MenuIconStyle.LINE) {
+                (card.getChildAt(0) as ImageView).setColorFilter(Ui.green)
+            }
+        }
+        builtInTile("翻译", android.R.drawable.ic_menu_edit, R.drawable.menu_line_translate) { open(MainActivity::class.java) }
+        builtInTile("扫描", android.R.drawable.ic_menu_camera, R.drawable.menu_line_scan) { open(MainActivity::class.java, MainActivity.MANUAL_SCAN_ACTION) }
+        builtInTile("图片", android.R.drawable.ic_menu_gallery, R.drawable.menu_line_image) { open(ImageTranslateActivity::class.java) }
+        builtInTile("设置", android.R.drawable.ic_menu_preferences, R.drawable.menu_line_settings) { open(SettingsActivity::class.java) }
+        builtInTile("更新", android.R.drawable.ic_popup_sync, R.drawable.menu_line_update) { open(UpdateActivity::class.java) }
+        builtInTile(if (xusu616.vormor.scantranslate.config.SettingsStore(this).isStandbyEnabled()) "停用" else "待命",
+            android.R.drawable.ic_lock_idle_alarm, R.drawable.menu_line_standby) { open(MainActivity::class.java, MainActivity.TOGGLE_STANDBY_ACTION) }
+        builtInTile("生词", android.R.drawable.ic_menu_agenda, R.drawable.menu_line_vocabulary) { open(VocabularyActivity::class.java) }
+        builtInTile("背单词", android.R.drawable.ic_menu_recent_history, R.drawable.menu_line_study) { open(StudyActivity::class.java) }
         for (shortcut in store.load()) {
             val card = tile(shortcut.label, android.R.drawable.sym_def_app_icon) { launch(shortcut) }
             val icon = card.getChildAt(0) as ImageView
@@ -97,7 +109,7 @@ class MenuActivity : Activity() {
                 }.show(); true
             }
         }
-        tile("添加快捷方式", android.R.drawable.ic_input_add) { edit(null) }
+        builtInTile("添加快捷方式", android.R.drawable.ic_input_add, R.drawable.menu_line_add) { edit(null) }
     }
 
     private fun tile(label: String, icon: Int, action: () -> Unit): LinearLayout {

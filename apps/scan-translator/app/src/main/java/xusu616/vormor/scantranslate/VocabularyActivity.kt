@@ -55,6 +55,9 @@ class VocabularyActivity : Activity() {
         top.addView(Ui.button(this, "返回").apply { setOnClickListener { finish() } }, LinearLayout.LayoutParams(d(60), d(38)))
         top.addView(Ui.text(this, "  我的词典", 18f), LinearLayout.LayoutParams(0, d(38), 1f))
         top.addView(Ui.button(this, "添加", true).apply { setOnClickListener { showAddDialog() } }, LinearLayout.LayoutParams(d(64), d(38)))
+        top.addView(Ui.button(this, "导入").apply {
+            setOnClickListener { startActivity(Intent(this@VocabularyActivity, VocabularyImportActivity::class.java)) }
+        }, LinearLayout.LayoutParams(d(64), d(38)).apply { leftMargin = d(6) })
         top.addView(Ui.button(this, "复习").apply { setOnClickListener { startActivity(Intent(this@VocabularyActivity, StudyActivity::class.java)) } }, LinearLayout.LayoutParams(d(64), d(38)).apply { leftMargin = d(6) })
         root.addView(top)
         val body = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
