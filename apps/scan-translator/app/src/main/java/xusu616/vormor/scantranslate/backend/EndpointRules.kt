@@ -39,4 +39,3 @@ internal object EndpointRules {
         return token
     }
 }
-

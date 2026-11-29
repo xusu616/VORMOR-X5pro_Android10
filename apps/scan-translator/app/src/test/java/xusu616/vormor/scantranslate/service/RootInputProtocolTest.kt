@@ -60,4 +60,3 @@ class RootInputProtocolTest {
         assertNull(RootInputProtocol.parseKey("0001 00e7 ffffffff", codes))
     }
 }
-

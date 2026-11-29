@@ -99,4 +99,3 @@ internal class HttpTransport : Closeable {
         private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
     }
 }
-

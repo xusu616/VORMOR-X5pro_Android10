@@ -97,4 +97,3 @@ class AiClient(private val config: ApiSettings) : Closeable {
         private val requestIds = AtomicInteger()
     }
 }
-

@@ -316,4 +316,3 @@ class OcrEngine(context: Context) {
         )
     }
 }
-

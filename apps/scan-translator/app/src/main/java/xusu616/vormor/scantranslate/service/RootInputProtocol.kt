@@ -36,4 +36,3 @@ internal object RootInputProtocol {
 
     fun isEventLine(line: String): Boolean = keyLine.matches(line.trim())
 }
-

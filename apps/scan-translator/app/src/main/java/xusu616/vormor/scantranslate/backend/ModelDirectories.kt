@@ -138,4 +138,3 @@ internal class ModelDirectories(private val context: Context) {
 
     companion object { private const val SD_APPLICATION = "/data/sdext2/scan-translator" }
 }
-
