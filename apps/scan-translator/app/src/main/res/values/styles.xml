@@ -1,0 +1,46 @@
+<resources>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#216C5B</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:popupMenuStyle">@style/RoundedPopupMenu</item>
+        <item name="android:listPopupWindowStyle">@style/RoundedListPopupWindow</item>
+        <item name="android:spinnerStyle">@style/RoundedSpinner</item>
+        <item name="android:dropDownListViewStyle">@style/RoundedDropDownListView</item>
+        <item name="android:alertDialogTheme">@style/RoundedAlertDialogTheme</item>
+    </style>
+
+    <!-- Only the scanning and settings screens should use this theme. -->
+    <style name="ImmersiveAppTheme" parent="AppTheme">
+        <item name="android:windowFullscreen">true</item>
+    </style>
+
+    <style name="RoundedPopupMenu" parent="android:style/Widget.Material.Light.PopupMenu">
+        <item name="android:popupBackground">@drawable/word_popup_background</item>
+        <item name="android:popupElevation">8dp</item>
+    </style>
+
+    <style name="RoundedListPopupWindow" parent="android:style/Widget.Material.Light.ListPopupWindow">
+        <item name="android:popupBackground">@drawable/word_popup_background</item>
+        <item name="android:popupElevation">8dp</item>
+    </style>
+
+    <style name="RoundedSpinner" parent="android:style/Widget.Material.Light.Spinner">
+        <item name="android:popupBackground">@drawable/word_popup_background</item>
+        <item name="android:popupElevation">8dp</item>
+    </style>
+
+    <!-- The outer popup's 6dp padding keeps list rows inside its 16dp rounded boundary.
+         Android 10 supports View.setClipToOutline(), but not the XML clipToOutline attribute. -->
+    <style name="RoundedDropDownListView" parent="android:style/Widget.Material.Light.ListView.DropDown">
+        <item name="android:background">@drawable/popup_content_background</item>
+    </style>
+
+    <style name="RoundedAlertDialogTheme" parent="android:style/ThemeOverlay.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/dialog_background</item>
+        <item name="android:windowClipToOutline">true</item>
+        <item name="android:dialogCornerRadius">16dp</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+</resources>

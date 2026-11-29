@@ -1,0 +1,24 @@
+{
+  "exit_code": 0,
+  "elapsed_ms": 18128,
+  "peak_working_set_bytes": 238809088,
+  "observed_peak_private_bytes": 248909824,
+  "runtime": "sherpa-onnx 2.0.3 / onnxruntime 1.28.2 / Windows x64",
+  "wave": {
+    "channels": 1,
+    "sample_rate": 44100,
+    "sample_width": 2,
+    "frames": 127050,
+    "duration_seconds": 2.880952380952381
+  },
+  "input_text": "你好，欢迎使用译笔。Hello, welcome.",
+  "num_threads": 2,
+  "rule_fsts_order": [
+    "phone.fst",
+    "date.fst",
+    "number.fst"
+  ],
+  "runtime_archive_sha256": "177db242904386f0de32be6c2ae53d24ff19f04f8d3599e416d97d8c822ef744",
+  "runtime_archive_url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-v2.0.3-win-x64-shared-MD-MinSizeRel.tar.bz2",
+  "armv7_verified": false
+}

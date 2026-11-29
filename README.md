@@ -4,6 +4,18 @@
 
 [GitHub Releases](https://github.com/xusu616/VORMOR-X5pro_Android10/releases) · [GitLab Releases](https://gitlab.com/xusu616/VORMOR-X5pro/-/releases)
 
+独立扫描翻译应用：[译笔源码与使用说明](apps/scan-translator/README.md)。适配本机横屏与扫描键，Root 优先、无障碍备用，离线 OCR 模型可放 SD p3；已接入同一印刷文字行的连续取帧与分段拼接，真实滑扫仍需验收，未替代原厂流程。主界面可选“自动（中英互译）”；AI OCR 与自动翻译同时生效时默认合并为一次视觉请求，也可关闭切回分步。多个条带装入同一张图，不等于多次请求。视觉响应使用 `text`／`translation` JSON 字符串字段，无字时返回空字符串；应用拒绝空结果和占位内容，不展示或翻译它们。
+
+译笔的图片页已使用应用内拍照和本机镜头方向校正，裁切时只在首次载入把图片长轴对齐横屏长轴，保留整张图；拖动裁切、调整布局和页面恢复不会反复旋转。图片原文与译文默认并排，可在设置的“图片页文字显示方式”切换为分别显示。横向菜单已移除标题和操作提示，“添加快捷方式”始终位于最后。
+
+设置使用独立菜单图标，按“翻译/API、OCR、扫描、界面”分为四组；顶部按钮跳转章节，底部沿屏幕长轴的滑条控制页面滚动。主界面侧栏移除设置，只保留“收起、扫描、图片、停用／待命”四个等高按钮；图片页的五个操作按钮和拍照页的三个按钮也均分可用高度。
+
+译笔 0.3.0 发布标签为 `scan-translator-v0.3.0`，发布页为 [GitHub](https://github.com/xusu616/VORMOR-X5pro_Android10/releases/tag/scan-translator-v0.3.0) 和 [GitLab](https://gitlab.com/xusu616/VORMOR-X5pro/-/releases/scan-translator-v0.3.0)。应用内更新的双源选择、下载校验和安装流程见 [更新说明](apps/scan-translator/docs/UPDATES.md)。
+
+SD p3 上的中英量化 TTS 模型已完成 ARMv7 实机短句合成：probe 耗时 **136894 ms**，采样峰值内存 **261.7 MiB**，输出 **1987 ms 的 PCM16 / 44100 Hz WAV**。这次合成约需 2 分 17 秒，明显较慢；未试听，不宣称实际发音质量已通过。使用路径为“背单词 → 发音设置 → 使用已安装的本地模型”，确认模型栏和音色后保存；无需 API 密钥，网络语音仍可选。详见 [发音说明](apps/scan-translator/docs/SPEECH.md) 与 [模型来源及无损部署](apps/scan-translator/docs/LOCAL-TTS-MODEL.md)。
+
+译笔本轮统一构建通过，**213 项 JVM 测试全部通过，release lint 为 0 errors／61 warnings／1 hint，14 项模型脚本测试全部通过**。冻结 7 帧旧／新路径六轮成图 SHA-256 一致，特征提取由 13 次减少到 7 次并复用 6 次；稳定两轮从 942／939 ms 降到 585／584 ms，约下降 38%，首轮另列。该结果只衡量此样本的回放拼接阶段，不能称整体 OCR 最快。另一次冻结 633×2482、8 条带 PNG 的单次云端合并请求已验收，原文为“使用微信扫一扫观看贴膜教程”；唯一网络请求 846 ms，probe 全程 1113 ms，没有独立翻译请求。真实连续滑扫仍需最终验收，具体测试边界见应用 README。
+
 ## 已验证与已知问题
 
 2026-11-28：第八版底层配置实际进入 Android 10 桌面，并通过正常重启；触摸正常。WebView 141.0.7366.2 已实际加载、relro 完成，网页和现代 JavaScript API 验证通过。SystemUI 壁纸兼容修正已在设备实际加载，壁纸恢复，并通过重启；system 已恢复只读。

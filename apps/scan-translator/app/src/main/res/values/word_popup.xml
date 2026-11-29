@@ -1,0 +1,7 @@
+<resources>
+    <style name="WordPopupTheme" parent="android:style/ThemeOverlay.Material.Light">
+        <item name="android:popupMenuStyle">@style/RoundedPopupMenu</item>
+        <item name="android:listPopupWindowStyle">@style/RoundedListPopupWindow</item>
+        <item name="android:dropDownListViewStyle">@style/RoundedDropDownListView</item>
+    </style>
+</resources>

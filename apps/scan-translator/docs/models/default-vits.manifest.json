@@ -1,0 +1,92 @@
+{
+  "archive_url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-melo-tts-zh_en.tar.bz2",
+  "archive_sha256": "e58351ed7149f290a54534538badd4077cdbe6fddc964b24d0bee870415d1514",
+  "int8_url": "https://huggingface.co/csukuangfj/vits-melo-tts-zh_en/resolve/429313da50f2c58c4dcfb6e55715d46c9752c847/model.int8.onnx",
+  "int8_sha256": "f085f5079e05f039b800aeb542f5253c26a303211b0c6465d0d9387977855a63",
+  "deployment_bytes": 60591306,
+  "model": {
+    "bytes": 53517430,
+    "sha256": "f085f5079e05f039b800aeb542f5253c26a303211b0c6465d0d9387977855a63",
+    "ir_version": 7,
+    "opsets": [
+      {
+        "version": 13
+      }
+    ],
+    "metadata": {
+      "onnx.infer": "onnxruntime.quant",
+      "model_type": "melo-vits",
+      "comment": "melo",
+      "version": "2",
+      "language": "Chinese + English",
+      "add_blank": "1",
+      "n_speakers": "1",
+      "jieba": "1",
+      "sample_rate": "44100",
+      "bert_dim": "1024",
+      "ja_bert_dim": "768",
+      "speaker_id": "1",
+      "lang_id": "3",
+      "tone_start": "0",
+      "url": "https://github.com/myshell-ai/MeloTTS",
+      "license": "MIT license",
+      "description": "MeloTTS is a high-quality multi-lingual text-to-speech library by MyShell.ai"
+    },
+    "initializer_dtype_counts": {
+      "1": 683,
+      "2": 516,
+      "7": 248
+    }
+  },
+  "files": [
+    {
+      "name": "date.fst",
+      "bytes": 59154,
+      "sha256": "eb8aa079ae3cb81d8f4404992f39d61a0cb990947512b5b8d1e54d1f6980e718"
+    },
+    {
+      "name": "lexicon.txt",
+      "bytes": 6837671,
+      "sha256": "7236884b02435ac5d10cf69b4be40a61b45aa676b5300f0e412f185748fee528"
+    },
+    {
+      "name": "LICENSE",
+      "bytes": 1053,
+      "sha256": "88a50e5a02bbc2a5c2f084dc19da751aa97b1690f5fda76cd8005c8634d1ca70"
+    },
+    {
+      "name": "model.int8.onnx",
+      "bytes": 53517430,
+      "sha256": "f085f5079e05f039b800aeb542f5253c26a303211b0c6465d0d9387977855a63"
+    },
+    {
+      "name": "new_heteronym.fst",
+      "bytes": 21974,
+      "sha256": "ca14b2127e27baa571664e4bb791e143e7425f56a6bc29db08d74f97e6aa4e29"
+    },
+    {
+      "name": "number.fst",
+      "bytes": 64482,
+      "sha256": "743f402181fcfebf76cc2f0546b71fa26476e626fbe4e460fb7b4c3a7a8bd5bd"
+    },
+    {
+      "name": "phone.fst",
+      "bytes": 88630,
+      "sha256": "1ac2b6fa56b1442320c4de7db08353bab8963a2b57f365eebcdd3a2d3562f8d7"
+    },
+    {
+      "name": "README.md",
+      "bytes": 257,
+      "sha256": "ae6e44dead53dfdbd5b4a77106226f3118eb910222b46cb5533a3860773fc6c7"
+    },
+    {
+      "name": "tokens.txt",
+      "bytes": 655,
+      "sha256": "d18664a7e12bd7ea1022ddaf951e534e136815016c5a809d6b64156bffb4369d"
+    }
+  ],
+  "schema_version": 1,
+  "target_uri": "app-model://default-vits",
+  "package": "xusu616.vormor.scantranslate",
+  "archive_bytes": 167006755
+}

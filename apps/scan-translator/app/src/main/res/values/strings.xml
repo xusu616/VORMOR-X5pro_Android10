@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">译笔</string>
+    <string name="accessibility_description">只处理词典笔扫描头的实体按键，用于从后台打开译笔；不读取其他应用的页面文字。</string>
+</resources>

@@ -1,0 +1,24 @@
+pluginManagement {
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        def ocrMavenRepo = providers.gradleProperty('ocrMavenRepo').orNull
+        if (ocrMavenRepo != null) {
+            maven {
+                url uri(ocrMavenRepo)
+                content { includeGroup 'cz.adaptech.tesseract4android' }
+                metadataSources { mavenPom(); artifact(); ignoreGradleMetadataRedirection() }
+            }
+        }
+        google(); mavenCentral()
+        maven {
+            url 'https://jitpack.io'
+            content { includeGroup 'cz.adaptech.tesseract4android' }
+            metadataSources { mavenPom(); artifact(); ignoreGradleMetadataRedirection() }
+        }
+    }
+}
+rootProject.name = 'ScanTranslator'
+include ':app'
