@@ -31,24 +31,20 @@ class ReleaseUpdater(context: Context) : Closeable {
 
     fun check(settings: UpdatePreferences): UpdateCheckReport {
         val installed = installedIdentity()
-        val scans = when (settings.sourceMode) {
-            UpdateSourceMode.BOTH -> checkBoth(settings, installed)
-            UpdateSourceMode.GITHUB_ONLY -> listOf(readSource(ReleaseSource.GITHUB, settings, installed))
-            UpdateSourceMode.GITLAB_ONLY -> listOf(readSource(ReleaseSource.GITLAB, settings, installed))
-            UpdateSourceMode.GITHUB_FIRST -> checkFallback(ReleaseSource.GITHUB, ReleaseSource.GITLAB, settings, installed)
-            UpdateSourceMode.GITLAB_FIRST -> checkFallback(ReleaseSource.GITLAB, ReleaseSource.GITHUB, settings, installed)
-        }
+        val sources = UpdateSourcePlan.sources(settings)
+        val scans = if (settings.sourceMode == UpdateSourceMode.BOTH) checkBoth(sources, settings, installed) else
+            checkInOrder(sources, settings, installed)
         checkCancelled()
         return UpdateCheckReport(installed, ReleaseUpdatePolicy.highest(scans.flatMap { it.candidates }), scans.map { it.report })
     }
 
-    private fun checkBoth(settings: UpdatePreferences, installed: UpdatePackageIdentity): List<SourceScan> {
+    private fun checkBoth(sources: List<ReleaseSource>, settings: UpdatePreferences, installed: UpdatePackageIdentity): List<SourceScan> {
         val pool = Executors.newFixedThreadPool(2)
         try {
             val tasks = synchronized(sourceLock) {
                 checkCancelled()
                 sourceWorkers = pool
-                ReleaseSource.entries.map { source -> pool.submit<SourceScan> { readSource(source, settings, installed) } }
+                sources.map { source -> pool.submit<SourceScan> { readSource(source, settings, installed) } }
                     .also { sourceTasks = it }
             }
             return tasks.map { future ->
@@ -73,11 +69,15 @@ class ReleaseUpdater(context: Context) : Closeable {
         }
     }
 
-    private fun checkFallback(first: ReleaseSource, fallback: ReleaseSource, settings: UpdatePreferences,
-                              installed: UpdatePackageIdentity): List<SourceScan> {
-        val preferred = readSource(first, settings, installed)
-        return if (preferred.candidates.isNotEmpty()) listOf(preferred) else
-            listOf(preferred, readSource(fallback, settings, installed))
+    private fun checkInOrder(sources: List<ReleaseSource>, settings: UpdatePreferences,
+                             installed: UpdatePackageIdentity): List<SourceScan> {
+        val scans = mutableListOf<SourceScan>()
+        for (source in sources) {
+            val scan = readSource(source, settings, installed)
+            scans.add(scan)
+            if (scan.candidates.isNotEmpty()) break
+        }
+        return scans
     }
 
     private fun readSource(source: ReleaseSource, settings: UpdatePreferences, installed: UpdatePackageIdentity): SourceScan {
@@ -87,10 +87,15 @@ class ReleaseUpdater(context: Context) : Closeable {
         val seen = mutableSetOf<String>()
         var relevantCount = 0
         try {
+            if (source == ReleaseSource.MANIFEST) return readDirectSource(client, settings, installed)
+            val repository = if (source == ReleaseSource.ATOMGIT) AtomGitRepository.parse(settings.atomGitRepository) else null
             var page = 1
             while (true) {
                 checkCancelled()
-                val parsed = UpdateReleaseJson.releases(source, client.read(apiPage(source, page), MAX_LIST_BYTES))
+                val address = if (repository != null) repository.releases(page, PAGE_SIZE) else apiPage(source, page)
+                val body = client.read(address, MAX_LIST_BYTES)
+                val parsed = if (repository != null) UpdateReleaseJson.atomGitReleases(body, repository) else
+                    UpdateReleaseJson.releases(source, body)
                 for (release in parsed.releases) {
                     if (!seen.add(release.tag)) throw BackendException("Release 分页重复，无法确定最新版本")
                     if (release.prerelease && !settings.allowPrerelease) continue
@@ -127,6 +132,19 @@ class ReleaseUpdater(context: Context) : Closeable {
         } finally {
             removeClient(client)
         }
+    }
+
+    private fun readDirectSource(client: UpdateHttpClient, settings: UpdatePreferences,
+                                 installed: UpdatePackageIdentity): SourceScan {
+        val address = DirectUpdateManifest.httpsAddress(settings.manifestUrl, "固定清单地址")
+        val direct = UpdateReleaseJson.directManifest(client.read(URL(address), MAX_MANIFEST_BYTES))
+        val tag = ReleaseUpdatePolicy.TAG_PREFIX + direct.manifest.versionName
+        ReleaseUpdatePolicy.validateManifest(direct.manifest, tag, installed)
+        if (direct.prerelease && !settings.allowPrerelease) {
+            return SourceScan(emptyList(), UpdateSourceReport(ReleaseSource.MANIFEST, listOf("固定清单为预发布；当前未允许预发布"), 0))
+        }
+        val candidate = UpdateCandidate(ReleaseSource.MANIFEST, tag, direct.manifest, direct.apkUrl, direct.releaseUrl ?: address)
+        return SourceScan(listOf(candidate), UpdateSourceReport(ReleaseSource.MANIFEST, listOf("已验证固定清单；下载后继续核对 APK 签名与文件哈希"), 1))
     }
 
     fun download(candidate: UpdateCandidate, progress: (Long, Long) -> Unit): VerifiedUpdate {
@@ -299,6 +317,7 @@ class ReleaseUpdater(context: Context) : Closeable {
         private fun apiPage(source: ReleaseSource, page: Int): URL = URL(when (source) {
             ReleaseSource.GITHUB -> "https://api.github.com/repos/xusu616/VORMOR-X5pro_Android10/releases?per_page=$PAGE_SIZE&page=$page"
             ReleaseSource.GITLAB -> "https://gitlab.com/api/v4/projects/xusu616%2FVORMOR-X5pro/releases?per_page=$PAGE_SIZE&page=$page&order_by=released_at&sort=desc"
+            ReleaseSource.ATOMGIT, ReleaseSource.MANIFEST -> error("Configured sources provide their own metadata address")
         })
     }
 }

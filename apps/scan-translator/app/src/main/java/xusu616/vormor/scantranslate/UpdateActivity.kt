@@ -16,6 +16,7 @@ import android.view.View
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.CheckBox
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.Spinner
@@ -26,6 +27,8 @@ import java.util.concurrent.Future
 import xusu616.vormor.scantranslate.backend.BackendException
 import xusu616.vormor.scantranslate.backend.RequestCancelledException
 import xusu616.vormor.scantranslate.backend.update.ReleaseUpdater
+import xusu616.vormor.scantranslate.backend.update.AtomGitRepository
+import xusu616.vormor.scantranslate.backend.update.DirectUpdateManifest
 import xusu616.vormor.scantranslate.backend.update.UpdateCandidate
 import xusu616.vormor.scantranslate.backend.update.UpdateCheckReport
 import xusu616.vormor.scantranslate.backend.update.VerifiedUpdate
@@ -53,6 +56,7 @@ class UpdateActivity : WorkspaceActivity() {
     private lateinit var status: TextView
     private lateinit var version: TextView
     private lateinit var checkButton: Button
+    private lateinit var configureSourcesButton: Button
     private lateinit var downloadButton: Button
     private lateinit var installButton: Button
     private lateinit var releaseButton: Button
@@ -79,11 +83,14 @@ class UpdateActivity : WorkspaceActivity() {
         controls.addView(Ui.text(this, "更新来源", 14f))
         source = Spinner(this).apply {
             adapter = ArrayAdapter(this@UpdateActivity, android.R.layout.simple_spinner_dropdown_item,
-                listOf("同时核对两源", "仅 GitHub", "仅 GitLab", "GitHub 优先，GitLab 备用", "GitLab 优先，GitHub 备用"))
+                listOf("同时核对 GitHub / GitLab", "仅 GitHub", "仅 GitLab", "GitHub 优先，GitLab 备用", "GitLab 优先，GitHub 备用",
+                    "国内优先，按序备用", "仅 AtomGit", "仅固定清单"))
             setSelection(settings.sourceMode.ordinal)
             contentDescription = "更新来源"
         }
         controls.addView(source, LinearLayout.LayoutParams(-1, d(42)))
+        configureSourcesButton = Ui.button(this, "配置国内更新源").apply { setOnClickListener { configureSources() } }
+        controls.addView(configureSourcesButton, LinearLayout.LayoutParams(-1, d(36)))
         prerelease = CheckBox(this).apply { text = "允许预发布"; textSize = 14f; isChecked = settings.allowPrerelease }
         controls.addView(prerelease, LinearLayout.LayoutParams(-1, d(38)))
         checkButton = Ui.button(this, "检查更新", true).apply { setOnClickListener { checkUpdates() } }
@@ -96,7 +103,7 @@ class UpdateActivity : WorkspaceActivity() {
         body.addView(ScrollView(this).apply { addView(controls) }, LinearLayout.LayoutParams(d(205), -1))
 
         val result = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(d(8), d(6), 0, d(8)) }
-        version = Ui.text(this, "GitHub / GitLab Release", 15f)
+        version = Ui.text(this, "译笔手动更新", 15f)
         result.addView(version)
         status = Ui.text(this, "点击“检查更新”开始。进入页面不会自动联网。", 14f).apply { setTextIsSelectable(true) }
         result.addView(status, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = d(6) })
@@ -126,8 +133,73 @@ class UpdateActivity : WorkspaceActivity() {
         })
     }
 
-    private fun preferences() = UpdatePreferences(UpdateSourceMode.entries[source.selectedItemPosition], prerelease.isChecked)
-    private fun savePreferences() = store.save(preferences())
+    private fun preferences() = store.load().copy(
+        sourceMode = UpdateSourceMode.entries[source.selectedItemPosition], allowPrerelease = prerelease.isChecked)
+
+    private fun savePreferences() {
+        val previous = store.load()
+        val selected = preferences()
+        store.save(selected)
+        if (previous.sourceMode != selected.sourceMode || previous.allowPrerelease != selected.allowPrerelease) {
+            clearSelectedUpdate()
+        }
+    }
+
+    private fun clearSelectedUpdate() {
+        prepared?.close(); prepared = null; candidate = null; report = null
+        status.text = "更新来源已修改，请点击“检查更新”。"
+        updateButtons()
+    }
+
+    private fun configureSources() {
+        if (busy || installerRunning) return
+        val settings = preferences()
+        val d = { value: Int -> Ui.dp(this, value) }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(d(16), d(4), d(16), d(4))
+        }
+        content.addView(Ui.text(this, "AtomGit 公开仓库", 14f))
+        val repository = EditText(this).apply {
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            hint = "用户名/仓库，或完整 HTTPS 仓库地址"
+            setText(settings.atomGitRepository)
+            setTextColor(Ui.ink); setHintTextColor(Ui.muted)
+        }
+        content.addView(repository, LinearLayout.LayoutParams(-1, -2))
+        content.addView(Ui.text(this, "固定更新清单 HTTPS 地址（可选）", 14f))
+        val address = EditText(this).apply {
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_URI
+            hint = "https://…/update-manifest.json"
+            setText(settings.manifestUrl)
+            setTextColor(Ui.ink); setHintTextColor(Ui.muted)
+        }
+        content.addView(address, LinearLayout.LayoutParams(-1, -2))
+        content.addView(Ui.text(this, "填写至少一项。国内优先顺序：固定清单 → AtomGit → GitHub → GitLab。", 12f))
+        val error = Ui.text(this, "", 13f)
+        content.addView(error)
+        val dialog = Ui.showDialog(AlertDialog.Builder(this).setTitle("国内更新源")
+            .setView(ScrollView(this).apply { addView(content) })
+            .setPositiveButton("保存并使用", null).setNegativeButton("取消", null))
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            try {
+                val repoText = repository.text.toString().trim()
+                val urlText = address.text.toString().trim()
+                if (repoText.isEmpty() && urlText.isEmpty()) throw BackendException("请至少填写一个国内更新源")
+                val normalizedRepo = if (repoText.isEmpty()) "" else AtomGitRepository.parse(repoText).path
+                val normalizedUrl = if (urlText.isEmpty()) "" else DirectUpdateManifest.httpsAddress(urlText, "固定清单地址")
+                store.save(settings.copy(sourceMode = UpdateSourceMode.DOMESTIC_FIRST,
+                    atomGitRepository = normalizedRepo, manifestUrl = normalizedUrl))
+                source.setSelection(UpdateSourceMode.DOMESTIC_FIRST.ordinal)
+                clearSelectedUpdate()
+                dialog.dismiss()
+            } catch (failure: BackendException) {
+                error.text = failure.message
+            }
+        }
+    }
 
     private fun checkUpdates() {
         if (busy || installerRunning) return
@@ -282,6 +354,7 @@ class UpdateActivity : WorkspaceActivity() {
     private fun updateButtons() {
         val idle = !busy && !installerRunning
         source.isEnabled = idle; prerelease.isEnabled = idle; checkButton.isEnabled = idle
+        configureSourcesButton.isEnabled = idle
         cancelButton.isEnabled = busy
         val selected = candidate
         val installed = report?.installed

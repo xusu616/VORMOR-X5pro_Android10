@@ -1,6 +1,6 @@
 # 译笔：M19_X6 / VORMOR X5pro 扫描翻译
 
-独立 Kotlin Android 应用，面向 800×340 横屏、Android 10、ARMv7 词典笔。当前代码版本为 **0.3.3 实验版，versionCode 6**：我的词典支持按复习和遗忘记录导出 TXT，通过系统分享发送给手机；增加考研词表的获取与 SD 导入说明。保留 0.3.2 的流式 WAV 播放、词库启用管理和深色模式。扫描预览嵌入主界面，提供横向菜单、图片裁剪翻译、生词复习和发音配置。连续取帧与拼接仍在适配研究中，尚不能替代原厂滑扫。可以选择两个相反的横屏方向；没有修改 GoGoGo 项目。
+独立 Kotlin Android 应用，面向 800×340 横屏、Android 10、ARMv7 词典笔。当前代码版本为 **0.3.4 实验版，versionCode 7**：新增 AtomGit 和固定 HTTPS 清单更新源，国内优先检查并保留 APK 哈希、包名和签名校验，见 [0.3.4 说明](docs/releases/0.3.4.md)。保留词表 TXT 导出、考研词表导入、词库管理、流式 WAV 播放和深色模式。扫描预览嵌入主界面，提供横向菜单、图片裁剪翻译、生词复习和发音配置。连续取帧与拼接仍在适配研究中，尚不能替代原厂滑扫。可以选择两个相反的横屏方向；没有修改 GoGoGo 项目。
 
 0.3.3 对应发布标签 `scan-translator-v0.3.3`，发布页为 [GitHub](https://github.com/xusu616/VORMOR-X5pro_Android10/releases/tag/scan-translator-v0.3.3) 和 [GitLab](https://gitlab.com/xusu616/VORMOR-X5pro/-/releases/scan-translator-v0.3.3)。本版变更与实际验证结果见 [0.3.3 发布说明](docs/releases/0.3.3.md)，应用内“更新”入口的使用方法见 [更新说明](docs/UPDATES.md)。
 

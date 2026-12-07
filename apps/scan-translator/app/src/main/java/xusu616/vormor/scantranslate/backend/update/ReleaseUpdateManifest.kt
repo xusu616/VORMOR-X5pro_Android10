@@ -69,7 +69,9 @@ data class UpdatePackageIdentity(
 
 data class UpdateCacheRecovery(val installed: UpdatePackageIdentity, val messages: List<String>)
 
-enum class ReleaseSource(val label: String) { GITHUB("GitHub"), GITLAB("GitLab") }
+enum class ReleaseSource(val label: String) {
+    GITHUB("GitHub"), GITLAB("GitLab"), ATOMGIT("AtomGit"), MANIFEST("固定更新清单")
+}
 
 data class UpdateCandidate(
     val source: ReleaseSource,
