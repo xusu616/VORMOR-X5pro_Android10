@@ -1,8 +1,8 @@
 # 译笔：M19_X6 / VORMOR X5pro 扫描翻译
 
-独立 Kotlin Android 应用，面向 800×340 横屏、Android 10、ARMv7 词典笔。当前代码版本为 **0.3.4 实验版，versionCode 7**：新增 AtomGit 和固定 HTTPS 清单更新源，国内优先检查并保留 APK 哈希、包名和签名校验，见 [0.3.4 说明](docs/releases/0.3.4.md)。保留词表 TXT 导出、考研词表导入、词库管理、流式 WAV 播放和深色模式。扫描预览嵌入主界面，提供横向菜单、图片裁剪翻译、生词复习和发音配置。连续取帧与拼接仍在适配研究中，尚不能替代原厂滑扫。可以选择两个相反的横屏方向；没有修改 GoGoGo 项目。
+独立 Kotlin Android 应用，面向 800×340 横屏、Android 10、ARMv7 词典笔。当前代码版本为 **0.3.5 实验版，versionCode 8**：新增默认静默的日志等级菜单，主页长按菜单可覆盖图标，Release 开启 R8 和资源压缩，兼容 AtomGit 纯版本号标签，见 [0.3.5 说明](docs/releases/0.3.5.md)。保留词表 TXT 导出、考研词表导入、词库管理、流式 WAV 播放和深色模式。扫描预览嵌入主界面，提供横向菜单、图片裁剪翻译、生词复习和发音配置。连续取帧与拼接仍在适配研究中，尚不能替代原厂滑扫。可以选择两个相反的横屏方向；没有修改 GoGoGo 项目。
 
-0.3.3 对应发布标签 `scan-translator-v0.3.3`，发布页为 [GitHub](https://github.com/xusu616/VORMOR-X5pro_Android10/releases/tag/scan-translator-v0.3.3) 和 [GitLab](https://gitlab.com/xusu616/VORMOR-X5pro/-/releases/scan-translator-v0.3.3)。本版变更与实际验证结果见 [0.3.3 发布说明](docs/releases/0.3.3.md)，应用内“更新”入口的使用方法见 [更新说明](docs/UPDATES.md)。
+0.3.5 对应发布标签 `scan-translator-v0.3.5`，发布页为 [GitHub](https://github.com/xusu616/VORMOR-X5pro_Android10/releases/tag/scan-translator-v0.3.5) 和 [GitLab](https://gitlab.com/xusu616/VORMOR-X5pro/-/releases/scan-translator-v0.3.5)。应用内“更新”入口的使用方法见 [更新说明](docs/UPDATES.md)。设置 → 界面 → 日志等级可选择静默、错误、警告、信息、调试或详细，点击保存立即生效；静默时不计算禁用日志的内容。
 
 ## 使用
 
@@ -109,7 +109,7 @@ DeepSeek 原生示例使用官方 `/v1/tools/tts` 地址和 `stella` 音色，�
 
 ## 构建
 
-使用 JDK 17+、SDK 36、Gradle 8.13、AGP 8.12.1 和 Kotlin 2.3.0；本项目不需要 Compose、Google Play Services 或协程。最低系统为 API29，包含 ARMv7 与 ARM64 OCR 库。
+使用 JDK 17+、SDK 36、Gradle 8.13、AGP 8.13.2 和 Kotlin 2.3.0；本项目不需要 Compose、Google Play Services 或协程。最低系统为 API29，包含 ARMv7 与 ARM64 OCR 库。Release 使用 R8 与资源压缩，JNI 和 Root 外部入口的保留规则见 `app/proguard-rules.pro`。
 
 Tesseract4Android 4.9.0 的官方 JitPack 模块 metadata group 与其 README GAV 存在差异，仓库明确使用 POM/AAR metadata。若当前 Java 网络环境无法访问 JitPack，可用固定 SHA 下载本地 Maven 镜像：
 
