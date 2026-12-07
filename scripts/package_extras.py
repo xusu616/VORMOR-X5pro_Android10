@@ -21,8 +21,9 @@ from package_release import add_file, digest
 
 REPO = Path(__file__).resolve().parent.parent
 SOURCE_ROOTS = ("docs", "scripts", "configs", "modules", "apps", "overlays", "tools")
-SOURCE_SUFFIXES = {".md", ".py", ".ps1", ".json", ".xml", ".kt", ".sh", ".html", ".so", ".rc"}
-SOURCE_PLAIN_NAMES = {"sepolicy", "module.prop", "skip_mount", "update-binary", "updater-script", "fstab.android10-trial"}
+SOURCE_SUFFIXES = {".md", ".py", ".ps1", ".json", ".xml", ".kt", ".c", ".sh", ".html", ".so", ".rc"}
+SOURCE_PLAIN_NAMES = {"sepolicy", "module.prop", "skip_mount", "update-binary", "updater-script", "fstab.android10-trial",
+                      "android10-cgroup-compat", "android10-cgroups.bin"}
 SOURCE_EXACT_PATHS = {"configs/ramdisk/.backup/.magisk"}
 EXCLUDED_PARTS = {".git", ".local-audit", "__pycache__", ".gradle", "build", "dist"}
 FORBIDDEN_NAMES = {"identity.conf", "adb_keys", "userdata.img", "userdata-test.img", "cache-test.img",
@@ -152,6 +153,8 @@ def public_sources(root: Path) -> list[tuple[str, Path]]:
 
 
 def source_scope(name: str) -> str:
+    if name.startswith("tools/android10-cgroup-compat/"):
+        return "Static ARMv7 early-boot cgroup registry helper; device results and kernel limits documented"
     if name.startswith("configs/"):
         return "Pinned public port inputs; public boot adaptations host validated, not directly flashed"
     if name.startswith("modules/"):

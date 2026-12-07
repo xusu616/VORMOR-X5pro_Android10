@@ -21,6 +21,20 @@ def minimal_sources(root):
 
 
 class PackageExtrasTests(unittest.TestCase):
+    def test_early_boot_helper_source_and_pinned_payloads_are_packaged(self):
+        expected = {"tools/android10-cgroup-compat/cgroup_compat.c",
+                    "configs/ramdisk/android10-cgroup-compat",
+                    "configs/ramdisk/android10-cgroups.bin"}
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            minimal_sources(root)
+            for name in expected:
+                path = root / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"public cgroup input")
+            names = {name for name, _ in module.public_sources(root)}
+            self.assertTrue(expected.issubset(names))
+
     def test_probe_and_screenshot_claims_exclude_private_outputs(self):
         probe = module.ARTIFACTS["apps2sd_probe"]
         illumination = module.ARTIFACTS["illumination"]

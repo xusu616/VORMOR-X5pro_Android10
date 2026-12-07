@@ -61,7 +61,7 @@
       "uid": 0,
       "gid": 0,
       "source": "ramdisk/init.android10-trial.rc",
-      "sha256": "19af2b26d0a5f8876928b68d42ffa16d87bab00e2bd80d4895760c6312b02796"
+      "sha256": "855496d97b1743f974491117c3e661eef8f8b221f5d2c736d1d865708aa258ff"
     },
     {
       "path": "init.environ.rc",
@@ -91,6 +91,15 @@
       "sha256": "b9006f450ad08ee4f9ca97a0763666cb86ca30d777d2520ab96905b258e9bd20"
     },
     {
+      "path": "init.usb.rc",
+      "operation": "change",
+      "mode": 33256,
+      "uid": 0,
+      "gid": 0,
+      "source": "ramdisk/init.usb.rc",
+      "sha256": "c01e06836d81eb3ba7740e4c4537b35b0e12b7d7127a1da508e97483bb4f85bb"
+    },
+    {
       "path": "init.zygote32.rc",
       "operation": "change",
       "mode": 33188,
@@ -107,6 +116,24 @@
       "gid": 0,
       "source": "ramdisk/sepolicy",
       "sha256": "0ffb4604133df7b30e56359695bd99c94146004b5d8e9ba3fa719e839a6478ee"
+    },
+    {
+      "path": "android10-cgroup-compat",
+      "operation": "add",
+      "mode": 33256,
+      "uid": 0,
+      "gid": 0,
+      "source": "ramdisk/android10-cgroup-compat",
+      "sha256": "1f79778c6b9b3ee2c3dc98baec78c26ff6a3e53fa2b14ff16108daa8948a3909"
+    },
+    {
+      "path": "android10-cgroups.bin",
+      "operation": "add",
+      "mode": 33060,
+      "uid": 0,
+      "gid": 0,
+      "source": "ramdisk/android10-cgroups.bin",
+      "sha256": "00746de138092688e3baca26059a369cb4c2fe28d7d5a2b05093a8dc843345da"
     }
   ],
   "removed": [],

@@ -372,6 +372,23 @@ def stock_raw(source: Path, kind: str, target: Path, profile: dict) -> None:
     check_hash(target, profile["phh_system"]["raw_sha256"])
 
 
+def patch_init_service_accounts(internal: str, text: str) -> str:
+    # The stock API27 init has no gpu_service/llkd entries in its static AID table.
+    # Numeric IDs preserve the Android 10 accounts without changing service privilege.
+    if internal == "/etc/init/gpuservice.rc":
+        replacements = [("    user gpu_service\n", "    user 1072\n")]
+    elif internal in ("/etc/init/llkd.rc", "/etc/init/llkd-debuggable.rc"):
+        replacements = [("    user llkd\n", "    user 1070\n"),
+                        ("    group llkd readproc\n", "    group 1070 readproc\n")]
+    else:
+        raise BuildError(f"Unsupported service account patch: {internal}")
+    for original, corrected in replacements:
+        if text.count(original) != 1:
+            raise BuildError(f"Expected exactly one service account anchor in {internal}")
+        text = text.replace(original, corrected, 1)
+    return text
+
+
 def build_system(args) -> Path:
     profile, _, config = load_configs(args.configs)
     source = args.phh_system.resolve()
@@ -397,6 +414,8 @@ def build_system(args) -> Path:
             new = "import /system/etc/init/gsi/init.vndk-27.rc\n"
         elif internal.endswith("apex-setup.rc"):
             new = "# Per-device APEX and isolated storage bootstrap is defined in /init.android10-trial.rc.\n"
+        elif internal in ("/etc/init/gpuservice.rc", "/etc/init/llkd.rc", "/etc/init/llkd-debuggable.rc"):
+            new = patch_init_service_accounts(internal, old)
         else:
             anchor = "ro.adb.secure=0"
             if old.count(anchor) != 1:

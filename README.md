@@ -27,6 +27,8 @@ SD p3 上的中英量化 TTS 模型已完成 ARMv7 实机短句合成：probe �
 - 基础 ROM 的相机后置预览被报告倒置180°。后续独立 Camera2 APK 仅修正 BACK 预览矩阵，用户已确认前、后预览正常；横屏、触摸对焦和视频仍需验证。
 - 小宽度下原 SystemUI 电源菜单会因缺少默认尺寸崩溃并回退到没有截图的 Legacy 菜单。独立资源 overlay 已恢复正常菜单和截图入口；基础 ROM 尚未包含它。
 - GSI 自带 PHH Superuser 与 boot 中的 Magisk 30.6 同时存在。完整第三方模块兼容仍需逐个验证；本 Release 另提供可选 Magisk-only 模块统一标准 su 入口。
+- 2026-12-07 已定位并修复首次 ADB 授权不弹窗的启动配置错误：原 ramdisk 的 `/init.usb.rc` 使用 `socket adbd stream`，Android 10 的授权管理器使用 `SOCKET_SEQPACKET`，真机日志持续报告 `Protocol wrong type for socket`。构建输入已将该 socket 改为 `seqpacket` 并加入回归检查。基于设备当前 boot 的单处修正版已通过完整 ramdisk 对比并真机启动，独立测试公钥成功触发 USB 授权窗口并建立 ADB 连接，原电脑公钥保留。此前发布的 boot 含旧配置。
+- 2026-12-07 启动兼容修复已补齐 Android 10 Cgroup 注册表，并用数字账号修正旧 init 启动 gpu/llkd 的失败；真机仍使用 Mali-400 硬件渲染。构建方式与内核能力限制见 [运行时兼容说明](docs/android10-runtime-compat.md)。
 - 尚未全面验证扫描头、蓝牙、所有无线连接、扬声器实际输出和长期运行。
 - 原 Android 8.1 应用数据不会自动迁移到新系统。新系统的 data/cache 位于独立 SD 镜像，**必须保留 SD 卡**。
 

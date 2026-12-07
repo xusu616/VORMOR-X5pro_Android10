@@ -1,0 +1,6 @@
+id=m19x6_wifi_validation_off
+name=M19_X6 Wi-Fi validation off
+version=1.0
+versionCode=1
+author=xusu616
+description=Skip Android 10 Internet validation on M19_X6. Also disables captive portal login prompts. Original setting is restored after disabling/removing the module and booting. Action restores it immediately and disables the module.
