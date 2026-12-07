@@ -14,16 +14,14 @@ from unicorn.arm_const import (
 )
 from keystone import Ks, KS_ARCH_ARM, KS_MODE_THUMB
 from capstone import Cs, CS_ARCH_ARM, CS_MODE_THUMB
+from build_lk_recovery_keys import EXPECTED_SHA, PATCH_START, PATCH_END, PATCH_BYTES, patched_lk
 
 LINK_BASE = 0x81E00000
 MEM_SIZE = 0x80000
 START = 0x1C5C
-PATCH_START = 0x1CC4
-PATCH_END = 0x1CE2
 GOT_START = 0x482D4
 MODE_SLOT = GOT_START + 0x228
 BOOTARG_SLOT = GOT_START + 0x260
-EXPECTED_SHA = "202e84b307faf6712b70e7d5bb3c4fee7bd1410439f4cd7b324a94dcf3b59f71"
 
 
 @dataclass(frozen=True)
@@ -62,7 +60,9 @@ def candidate_fragment():
     assert instructions[-1].mnemonic == "pop"
     assert instructions[1].op_str == f"#{LINK_BASE + 0x3788:#x}"
     assert instructions[2].op_str.endswith(f"{LINK_BASE + PATCH_END:#x}")
-    return code + b"\x00\xbf" * ((PATCH_END - PATCH_START - len(code)) // 2)
+    fragment = code + b"\x00\xbf" * ((PATCH_END - PATCH_START - len(code)) // 2)
+    assert fragment == PATCH_BYTES, "Fixed build bytes differ from the independently assembled candidate"
+    return fragment
 
 
 def expected_mode(scenario, patched):
@@ -170,10 +170,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--lk", type=Path, required=True, help="Unmodified, full LK partition image")
     parser.add_argument("--output", type=Path, required=True, help="New JSON report; never a flashable image")
+    parser.add_argument("--candidate", type=Path, help="Also verify this built image is exactly the simulated patch")
     args = parser.parse_args()
     image = args.lk.read_bytes()
     if hashlib.sha256(image).hexdigest() != EXPECTED_SHA:
         raise ValueError("Input SHA-256 does not match the original LK this analysis describes")
+    candidate_sha = None
+    if args.candidate:
+        candidate = args.candidate.read_bytes()
+        if candidate != patched_lk(image):
+            raise ValueError("Candidate image differs from the fixed-source patch; refusing to validate it")
+        candidate_sha = hashlib.sha256(candidate).hexdigest()
     payload = image[512:512 + struct.unpack_from("<I", image, 4)[0]]
     fragment = candidate_fragment()
     assert len(fragment) == PATCH_END - PATCH_START
@@ -190,6 +197,7 @@ def main():
                for base in [LINK_BASE, 0x82000000, 0x46000000]
                for patched in [False, True] for case in cases]
     report = {"sourceImageSha256": EXPECTED_SHA, "emulationRunsPassed": len(results),
+              "candidateImageSha256": candidate_sha,
               "candidateFileOffset": hex(512 + PATCH_START), "candidateBytes": len(fragment),
               "originalBytesHex": payload[PATCH_START:PATCH_END].hex(),
               "candidateBytesHex": fragment.hex(), "noFlashableImageWritten": True,
