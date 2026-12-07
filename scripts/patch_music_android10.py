@@ -14,6 +14,8 @@ BUILDER = "Landroid/app/Notification$Builder;"
 NOTIFICATION = "Landroid/app/Notification;"
 BUILD_NOTIFICATION = f"{SERVICE}->buildPlaybackNotification(Landroid/content/Context;){NOTIFICATION}"
 STANDALONE_PACKAGE = "xusu616.vormor.musicq"
+STANDALONE_VERSION_CODE = 28
+STANDALONE_VERSION_NAME = "8.1.0-a10.1"
 ANDROID_NS = "http://schemas.android.com/apk/res/android"
 ANDROID = f"{{{ANDROID_NS}}}"
 
@@ -61,6 +63,23 @@ def remove_block(source, pattern):
     return result
 
 
+def fix_media_scan_status(source):
+    """Android 10 returns one media_scanner row with a null volume while idle."""
+    start = source.index(".method public static isMediaScannerScanning(Landroid/content/Context;)Z\n")
+    end = source.index(".end method", start)
+    method = source[start:end]
+    fixed = replace(method, "    const/4 v7, 0x1", """    invoke-interface {v6}, Landroid/database/Cursor;->moveToFirst()Z
+
+    const/4 v0, 0x0
+
+    invoke-interface {v6, v0}, Landroid/database/Cursor;->isNull(I)Z
+
+    move-result v0
+
+    xor-int/lit8 v7, v0, 0x1""")
+    return source[:start] + fixed + source[end:]
+
+
 def patch_music(decoded_dir):
     music = decoded_dir / "smali/com/android/music"
     multi_player = music / "MediaPlaybackService$MultiPlayer.smali"
@@ -70,6 +89,8 @@ def patch_music(decoded_dir):
     service = music / "MediaPlaybackService.smali"
     focus_handler = music / "MediaPlaybackService$1.smali"
     changes = {}
+    music_utils = music / "MusicUtils.smali"
+    changes[music_utils] = fix_media_scan_status(music_utils.read_text(encoding="utf-8"))
 
     code = multi_player.read_text(encoding="utf-8")
     code = replace(code, "        Lcom/android/music/MediaPlaybackService$MultiPlayer$4;,\n", "")
@@ -133,6 +154,20 @@ def patch_music(decoded_dir):
     duration_callback.unlink()
 
 
+def scope_browser_tabs(source):
+    """Keep the four LocalActivityManager tabs inside this APK when stock Music is installed."""
+    signature = ".method private getView(I)Landroid/view/View;\n"
+    start = source.index(signature)
+    end = source.index(".end method", start)
+    method = source[start:end]
+    constructor = "    invoke-direct {v0, v2}, Landroid/content/Intent;-><init>(Ljava/lang/String;)V"
+    scoped = replace(method, constructor, constructor + "\n\n"
+        "    invoke-virtual {p0}, Landroid/app/Activity;->getPackageName()Ljava/lang/String;\n\n"
+        "    move-result-object v2\n\n"
+        "    invoke-virtual {v0, v2}, Landroid/content/Intent;->setPackage(Ljava/lang/String;)Landroid/content/Intent;")
+    return source[:start] + scoped + source[end:]
+
+
 def isolate_package(decoded_dir):
     manifest_path = decoded_dir / "AndroidManifest.xml"
     ET.register_namespace("android", ANDROID_NS)
@@ -162,6 +197,16 @@ def isolate_package(decoded_dir):
         if action.get(ANDROID + "name") == "com.android.music.PLAYBACK_VIEWER":
             action.set(ANDROID + "name", STANDALONE_PACKAGE + ".PLAYBACK_VIEWER")
     manifest.write(manifest_path, encoding="utf-8", xml_declaration=True)
+
+    # apktool writes versionInfo back into the rebuilt manifest.
+    metadata = decoded_dir / "apktool.yml"
+    code = metadata.read_text(encoding="utf-8")
+    code = replace(code, "  versionCode: 27\n", f"  versionCode: {STANDALONE_VERSION_CODE}\n")
+    code = replace(code, "  versionName: 8.1.0\n", f"  versionName: {STANDALONE_VERSION_NAME}\n")
+    metadata.write_text(code, encoding="utf-8", newline="\n")
+
+    browser = decoded_dir / "smali/com/android/music/MusicBrowserActivity.smali"
+    browser.write_text(scope_browser_tabs(browser.read_text(encoding="utf-8")), encoding="utf-8", newline="\n")
 
     # Keep the original class names and Binder descriptor. Namespace app actions shared by broadcasts.
     action_prefix = re.compile(r'"com\.android\.music\.(?=[a-z]|PLAYBACK_VIEWER")')

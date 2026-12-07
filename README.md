@@ -205,6 +205,16 @@ java -jar $apktool b "$work/decoded" -o "$work/MusicBspPlus-unaligned.apk"
 
 2026-11-29 在 M19_X6 的 Android 10（API 29）实体机安装成功。使用独立应用目录中的 18 秒 WAV，验证了主界面启动、文件预览、主播放器播放、暂停和恢复，以及回到桌面后继续播放。系统通知记录匹配 `music_notification_channel`。测试范围为本地 WAV，自动切歌和物理媒体键待测。
 
+2026-12-07 补充修正独立版为 `8.1.0-a10.1`（`versionCode=28`）：四个嵌入分页的 `ACTION_PICK` 限定到自身包，避免原厂与独立版并存时进入系统选择器并导致父页面退出。另外，Android 10 的 `media_scanner` 查询在空闲时仍返回一行 `volume=NULL`；旧代码仅判断行数，造成空音乐库永久显示“正在扫描 SD 卡”。补丁读取该行的实际空值状态，保留真正扫描时的提示，不修改媒体数据库。
+
+可只隐藏原厂音乐的桌面组件，保留原厂 APK、数据及其他组件。以下操作均限定当前设备用户 0；恢复命令回到系统默认状态：
+
+```powershell
+& $adb -s $serial shell pm disable --user 0 com.android.music/com.android.music.MusicBrowserActivity
+# 恢复入口
+& $adb -s $serial shell pm default-state --user 0 com.android.music/com.android.music.MusicBrowserActivity
+```
+
 用原 APK 重建独立版时要解码资源。`$aapt2` 指向 SDK Build Tools 的 `aapt2.exe`，`$standaloneKeystore` 指向为独立版选用的签名库，后续更新继续用同一个签名。
 
 ```powershell
@@ -213,7 +223,7 @@ python .\scripts\patch_music_android10.py --standalone --source-apk "$work/Music
 java -jar $apktool b --aapt $aapt2 "$work/standalone-decoded" -o "$work/MusicBspPlus-standalone-unaligned.apk"
 & $zipalign -f 4 "$work/MusicBspPlus-standalone-unaligned.apk" "$work/MusicBspPlus-standalone-aligned.apk"
 & $apksigner sign --ks $standaloneKeystore --out "$work/MusicBspPlus-Android10-standalone.apk" "$work/MusicBspPlus-standalone-aligned.apk"
-& $adb -s $serial install --no-incremental "$work/MusicBspPlus-Android10-standalone.apk"
+& $adb -s $serial install -r --no-incremental "$work/MusicBspPlus-Android10-standalone.apk"
 ```
 
 ## 从公开底包重建
