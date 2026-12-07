@@ -1,6 +1,6 @@
 # Android 10 启动兼容修复（2026-12-07）
 
-本项目沿用原厂 API 27 init，并运行 Android 10 用户空间。以下修复已基于正在使用的 boot 和 system 在 M19_X6 真机正常重启验证。公开 builder 生成的通用 boot 已完成完整 CPIO、kernel、DTB 比较；通用存储准备脚本与本机身份配置不同，该通用镜像尚未直接刷机验证。
+本项目沿用原厂 API 27 init，并运行 Android 10 用户空间。以下修复已基于正在使用的 boot 和 system 在 M19_X6 真机正常重启验证。r3 的公开 builder 镜像已直接写入本机，并核对整个 boot 分区 SHA，验证了动态设备身份和独立 Apps2SD 存储门控。早期 r1/r2 公共重建镜像仅完成主机比较，对应修复另在设备原 boot 上验证。版本与校验值见 [boot 发布说明](release-boot-fixes-20261207.md)。
 
 ## USB 调试授权
 

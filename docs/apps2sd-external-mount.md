@@ -1,5 +1,39 @@
 # Apps2SD 使用独立 p3 挂载
 
+## 2026-12-07：必要存储改由 ROM 挂载
+
+已经把 APK 或应用内部 Data 链接到 p3 后，p3 就是正常启动的依赖。Magisk 安全模式或第三方救砖模块禁用挂载模块时，PackageManager 会遇到缺失的 APK 链接；随后即使恢复挂载，代码目录也可能已被清理。仅重新启用模块不能保证图标恢复。
+
+当前 r3 boot 在 `/android10-prepare-test.sh` 释放存储门控之前，调用 ramdisk 的 `android10-apps2sd-mount.sh`。根目录 `/data/adb/vormor-storage` 存在时，必须按其 `identity.conf` 完成 SD 身份校验和 p3 挂载，才能继续 Android 启动。校验或挂载失败走现有存储失败路径进入 Recovery，避免带着缺失的应用存储继续扫描。没有此配置目录的安装仍保持原隔离存储流程。
+
+配置不属于 Magisk 模块，不受其禁用标记影响，也不位于救砖模块执行 `chmod 000` 的全局脚本目录。只有这项必要存储进入 ROM 启动链，其他模块继续按 Magisk 的安全模式规则加载或禁用。
+
+从本项目已正常工作的专用挂载模块迁移时，先备份当前 boot 和模块，再写入包含 r3 挂载入口的 boot。**第一次重启前**以 root 创建配置并禁用旧挂载所有者：
+
+```sh
+# 只适用于原挂载模块的身份已经在本机验证通过的情况。
+# mkdir 故意不加 -p，已有配置时先检查，不能覆盖。
+mkdir -m 700 /data/adb/vormor-storage
+cp /data/adb/modules/m19x6_apps2sd_mount/identity.conf /data/adb/vormor-storage/identity.conf
+chown 0:0 /data/adb/vormor-storage /data/adb/vormor-storage/identity.conf
+chmod 600 /data/adb/vormor-storage/identity.conf
+restorecon -R /data/adb/vormor-storage
+touch /data/adb/modules/m19x6_apps2sd_mount/disable
+sync
+```
+
+每条命令均须成功再继续，不能从其他设备复制 CID/UUID。该私有配置不会放入 Release。重启后应同时满足 `sys.apps2sd.mount_state=ready`、`sys.apps2sd.mount_owner=rom`，且 PID 1 的 `/proc/1/mounts` 显示 p3 挂载在 `/data/sdext2`。本机已在旧挂载模块禁用时验证此路径。
+
+新生成的可选模块也认识 ROM 挂载所有者：校验相同 SD 身份、挂载源和 ready 状态后直接返回，避免重复挂载。迁移时应更新原模块的 `post-fs-data.sh` 为当前生成器版本，保持原身份配置与禁用状态，防止以后误启用旧脚本改变状态属性。
+
+回退 r1/r2 或旧 boot 前，必须先恢复旧模块的挂载职责：去掉该专用模块的 disable 标记，并确认全局/模块启动脚本权限正常。旧 boot 不会读取新的 ROM 挂载配置。不要在缺少任一挂载所有者时启动已有链接数据的系统。
+
+### 已丢失图标时
+
+确认 p3 已正确挂载后，可使用 Apps2SD 的 **“还原应用（sdext2）”**。本机这次操作把 APK 恢复到内部 `/data/app` 的新目录，译笔 UID 10117、版本 0.3.3 保留，原来指向 p3 的 Data 链接仍在。13 个数据库/偏好文件逐字节相同，数据库完整性检查通过，5935 个单词、52 道题和 6 个词库保留。不要把这个结果推广为任意应用、任意还原选项都不会影响数据；先保留本人数据备份。
+
+以下章节保留早期独立模块方案的生成方式和验证范围。已有 Data 链接的安装应采用上面的 ROM 门控。
+
 这个流程只适用于本项目 Android 10 的隔离 `/data`，Apps2SD 16（versionCode 160）及已经核对身份的新 ext4 p3。它没有把原 Apps2SD 分区的数据迁移到新文件系统。格式化 p3 是独立操作，必须先取得对该分区数据损失的明确授权；这里的脚本不会格式化。
 
 ## 单一挂载所有者

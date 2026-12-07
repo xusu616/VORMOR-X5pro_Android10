@@ -4,11 +4,11 @@
     {
       "path": ".backup/.magisk",
       "operation": "change",
-      "mode": 33188,
+      "mode": 32768,
       "uid": 0,
       "gid": 0,
       "source": "ramdisk/.backup/.magisk",
-      "sha256": "ba2788e49d662f0f55976e1146dc33e48b19d10f6a84f32fe2d81cc9a4cda5ea"
+      "sha256": "ad21294c2c3b2e21bd867396537fdc6bfcae2781dd5a5e51acc2fc850b1d8760"
     },
     {
       "path": "android10-prepare-test.sh",
@@ -17,7 +17,7 @@
       "uid": 0,
       "gid": 0,
       "source": "ramdisk/android10-prepare-test.sh",
-      "sha256": "619fb7febf53c7b6f89c8157d2a2f35bd2df6618daf66928e1e464faaa5b3e4b"
+      "sha256": "1978fc15b22557f5e202c49400f8dea34d327d80b9cd237af8325bfadda815a2"
     },
     {
       "path": "android10-vendor-lib",
@@ -134,6 +134,15 @@
       "gid": 0,
       "source": "ramdisk/android10-cgroups.bin",
       "sha256": "00746de138092688e3baca26059a369cb4c2fe28d7d5a2b05093a8dc843345da"
+    },
+    {
+      "path": "android10-apps2sd-mount.sh",
+      "operation": "add",
+      "mode": 33256,
+      "uid": 0,
+      "gid": 0,
+      "source": "ramdisk/android10-apps2sd-mount.sh",
+      "sha256": "4e640faf2f2a01726c21c2373701a6118b35bae766b5c42306b3d370870143d1"
     }
   ],
   "removed": [],

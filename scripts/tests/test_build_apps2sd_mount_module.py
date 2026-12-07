@@ -12,6 +12,28 @@ SPEC.loader.exec_module(MODULE)
 
 
 class MountModuleTests(unittest.TestCase):
+    def test_rom_storage_gate_precedes_package_scanning_and_preserves_failure(self):
+        ramdisk = PATH.parents[1] / "configs/ramdisk"
+        prepare = (ramdisk / "android10-prepare-test.sh").read_text()
+        mount_call = '/system/bin/sh /android10-apps2sd-mount.sh "$apps2sd_config" || fail'
+        self.assertIn(mount_call, prepare)
+        self.assertLess(prepare.index(mount_call), prepare.index('setprop sys.android10.test_storage_ready 1'))
+        self.assertIn('apps2sd_config=/data/adb/vormor-storage', prepare)
+        self.assertNotIn('/data/adb/modules/', prepare)
+        expected = MODULE.POST_FS_DATA.replace(
+            '# Synchronous Magisk post-fs-data stage. This module is the only p3 mount owner.',
+            '# ROM bootstrap mount for configured Apps2SD storage, before package scanning.').replace(
+                'MODDIR=${0%/*}', 'MODDIR=${1:?An explicit storage configuration directory is required}')
+        self.assertEqual(expected, (ramdisk / "android10-apps2sd-mount.sh").read_text())
+
+    def test_optional_module_does_not_mount_over_ready_rom_storage(self):
+        script = MODULE.POST_FS_DATA
+        branch = script.index('getprop sys.apps2sd.mount_owner')
+        self.assertGreater(branch, script.index('p3 UUID mismatch'))
+        self.assertLess(branch, script.index('Mountpoint already has another mount owner'))
+        self.assertIn('ROM storage owner has an unexpected mount source', script)
+        self.assertIn('ROM storage owner is not ready', script)
+
     def identity(self):
         return MODULE.validate_identity("a" * 32, 2048, 4096, 8192,
                                         "f27ff45d-55dc-4b37-93bd-b8efdb35f7e1")

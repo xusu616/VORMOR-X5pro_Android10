@@ -195,5 +195,13 @@ mount -o bind "$compat_source" "$compat_target" || fail "cannot bind the vendor-
 compat_bind_owned=1
 [ "$(mount_source "$compat_target")" = rootfs ] || fail "effects parser compatibility bind has an unexpected source"
 [ "$(mount_root "$compat_target")" = "$compat_source" ] || fail "effects parser compatibility bind has an unexpected filesystem root"
-log "test storage, owned nvdata clone and VNDK27 effects parser ready; releasing storage gate"
+# Apps2SD-linked APKs and data must be available before PackageManager scans.
+# This root-owned configuration is independent of optional Magisk modules.
+apps2sd_config=/data/adb/vormor-storage
+if [ -e "$apps2sd_config" ] || [ -L "$apps2sd_config" ]; then
+    [ -d "$apps2sd_config" ] && [ ! -L "$apps2sd_config" ] || fail "Apps2SD configuration must be a real directory"
+    /system/bin/sh /android10-apps2sd-mount.sh "$apps2sd_config" || fail "required Apps2SD storage is unavailable"
+    setprop sys.apps2sd.mount_owner rom || fail "cannot register ROM Apps2SD mount owner"
+fi
+log "test storage, configured Apps2SD, owned nvdata clone and VNDK27 effects parser ready; releasing storage gate"
 setprop sys.android10.test_storage_ready 1 || fail "cannot release isolated storage gate"

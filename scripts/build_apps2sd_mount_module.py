@@ -86,6 +86,12 @@ actual_uuid=$(/system/bin/blkid -c /dev/null -w /dev/null -s UUID -o value "$PAR
 actual_type=$(/system/bin/blkid -c /dev/null -w /dev/null -s TYPE -o value "$PARTITION") || fail 'Could not read p3 filesystem type'
 [ "$actual_type" = ext4 ] || fail 'p3 is not ext4'
 [ ! -L "$MOUNTPOINT" ] || fail 'Mountpoint is a symbolic link'
+if [ "$(/system/bin/getprop sys.apps2sd.mount_owner)" = rom ]; then
+    [ "$(mount_source "$MOUNTPOINT")" = "$PARTITION" ] || fail 'ROM storage owner has an unexpected mount source'
+    [ "$(/system/bin/getprop sys.apps2sd.mount_state)" = ready ] || fail 'ROM storage owner is not ready'
+    echo 'READY: matching p3 is already managed by ROM bootstrap' >> "$MODDIR/mount.log"
+    exit 0
+fi
 if mount_source "$MOUNTPOINT" >/dev/null; then
     fail 'Mountpoint already has another mount owner'
 fi
