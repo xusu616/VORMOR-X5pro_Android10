@@ -33,6 +33,8 @@ class SettingsActivity : WorkspaceActivity() {
         val imageWorkspaceStore = ImageWorkspaceSettingsStore(this)
         val menuIconStyleStore = MenuIconStyleStore(this)
         val themeModeStore = UiThemeModeStore(this)
+        val diagnosticStore = DiagnosticSettingsStore(this)
+        var draftLogLevel = diagnosticStore.load()
         var draftMenuIconStyle = menuIconStyleStore.loadStyle()
         var writeSecrets = true
         val current = try { store.load() } catch (failure: SecretStorageException) {
@@ -103,6 +105,30 @@ class SettingsActivity : WorkspaceActivity() {
         val listener = choice(scanSection, "后台扫描键监听", arrayOf("Root（优先，阻塞等待）", "无障碍（备用，需系统启用）"), current.listenerMode.ordinal)
         val orientation = choice(interfaceSection, "横屏方向", arrayOf("默认方向", "翻转 180°"), if (current.reverseLandscape) 0 else 1)
         val themeMode = choice(interfaceSection, "界面主题", UiThemeMode.entries.map { it.label }.toTypedArray(), themeModeStore.loadMode().ordinal)
+        val logLevelButton = Ui.button(this, "日志等级：${draftLogLevel.label}").apply {
+            contentDescription = "日志等级：${draftLogLevel.label}"
+        }
+        logLevelButton.setOnClickListener { anchor ->
+            PopupMenu(ContextThemeWrapper(this, R.style.WordPopupTheme), anchor).apply {
+                for (level in DiagnosticLogLevel.entries) {
+                    menu.add(0, level.ordinal, level.ordinal, level.label).apply {
+                        isCheckable = true
+                        isChecked = level == draftLogLevel
+                        setOnMenuItemClickListener {
+                            draftLogLevel = level
+                            logLevelButton.text = "日志等级：${level.label}"
+                            logLevelButton.contentDescription = "日志等级：${level.label}"
+                            true
+                        }
+                    }
+                }
+                menu.setGroupCheckable(0, true, true)
+                setOnDismissListener { Ui.immersive(this@SettingsActivity) }
+                show()
+            }
+        }
+        interfaceSection.addView(logLevelButton, LinearLayout.LayoutParams(-1, d(42)))
+        interfaceSection.addView(Ui.text(this, "默认静默，点击保存后立即生效。", 13f))
         interfaceSection.addView(Ui.text(this, "主题点击保存后生效；深色模式中的文字和线条图标使用浅色。", 13f))
         val iconStyleButton = Ui.button(this, "菜单图标：${draftMenuIconStyle.label}").apply {
             maxLines = 1
@@ -236,12 +262,16 @@ class SettingsActivity : WorkspaceActivity() {
                 imageWorkspaceStore.saveDisplayMode(ImageTextDisplayMode.entries[imageTextMode.selectedItemPosition])
                 menuIconStyleStore.saveStyle(draftMenuIconStyle)
                 themeModeStore.saveMode(UiThemeMode.entries[themeMode.selectedItemPosition])
+                diagnosticStore.save(draftLogLevel)
+                AppLog.configure(draftLogLevel)
                 if (configured.standbyEnabled) startForegroundService(Intent(this@SettingsActivity, StandbyService::class.java))
                 else stopService(Intent(this@SettingsActivity, StandbyService::class.java))
                 finish()
             } catch (failure: SecretStorageException) {
                 Ui.showDialog(AlertDialog.Builder(this@SettingsActivity).setMessage(failure.message).setPositiveButton("知道了", null))
             } catch (failure: UiThemeWriteException) {
+                Ui.showDialog(AlertDialog.Builder(this@SettingsActivity).setMessage(failure.message).setPositiveButton("知道了", null))
+            } catch (failure: DiagnosticSettingsWriteException) {
                 Ui.showDialog(AlertDialog.Builder(this@SettingsActivity).setMessage(failure.message).setPositiveButton("知道了", null))
             }
         } }, LinearLayout.LayoutParams(d(72), d(36)))

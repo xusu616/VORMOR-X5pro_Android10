@@ -1,5 +1,6 @@
 package xusu616.vormor.scantranslate.speech
 
+import xusu616.vormor.scantranslate.AppLog
 import android.content.Context
 import android.content.Intent
 import android.media.AudioAttributes
@@ -100,7 +101,7 @@ class SpeechPlayer(context: Context,
             worker.execute {
                 try { local.close() } finally {
                     if (!cacheFiles.deleteOwnedFiles()) {
-                        android.util.Log.w("SpeechPlayer", "Unable to remove owned speech cache")
+                        AppLog.w("SpeechPlayer") { "Unable to remove owned speech cache" }
                     }
                 }
             }

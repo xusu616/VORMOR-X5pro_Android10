@@ -49,7 +49,7 @@ internal object UpdateReleaseJson {
         for (index in 0 until array.length()) {
             val item = array.getJSONObject(index)
             val tag = item.getString("tag_name")
-            if (!ReleaseUpdatePolicy.isTranslatorTag(tag)) continue
+            if (!ReleaseUpdatePolicy.isAtomGitTranslatorTag(tag)) continue
             // AtomGit uses release_status for latest/pre-release markers; it is not a publication gate.
             val status = item.opt("release_status")
             if (status != null && status != JSONObject.NULL && status !is String) {

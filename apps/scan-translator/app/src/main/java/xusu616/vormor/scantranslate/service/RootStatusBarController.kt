@@ -1,10 +1,10 @@
 package xusu616.vormor.scantranslate.service
 
+import xusu616.vormor.scantranslate.AppLog
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
 import android.os.Process as AndroidProcess
-import android.util.Log
 import java.io.IOException
 
 /** One foreground lease. Create after Root authorization; close on Activity pause. */
@@ -59,7 +59,7 @@ class RootStatusBarController(
                             ready = true
                             mainHandler.removeCallbacks(launchTimeout)
                         }
-                        "STATUSBAR_RELEASED" -> Log.d(TAG, "Foreground Binder restriction released")
+                        "STATUSBAR_RELEASED" -> AppLog.d(TAG) { "Foreground Binder restriction released" }
                         else -> if (line.isNotBlank()) diagnostic = line
                     }
                 }
@@ -93,7 +93,7 @@ class RootStatusBarController(
             } catch (failure: IOException) {
                 // The Root process may already have exited after denial or an
                 // unsupported Binder interface. Its Binder death also releases.
-                Log.d(TAG, "Root status bar control pipe was already closed", failure)
+                AppLog.d(TAG, failure) { "Root status bar control pipe was already closed" }
             }
         }
     }

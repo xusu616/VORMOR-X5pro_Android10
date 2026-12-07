@@ -12,7 +12,6 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.HandlerThread
 import android.provider.MediaStore
-import android.util.Log
 import android.view.Gravity
 import android.view.Surface
 import android.view.TextureView
@@ -192,7 +191,7 @@ class ImageCameraActivity : WorkspaceActivity(), TextureView.SurfaceTextureListe
                 }
                 if (revision.get() != token) { releaseSession(); return@post }
                 audit?.put("torch", owned.parameters.flashMode == Camera.Parameters.FLASH_MODE_TORCH)
-                if (audit != null) Log.d("ImageCameraAudit", audit.toString())
+                if (audit != null) AppLog.d("ImageCameraAudit") { audit.toString() }
                 runOnUiThread {
                     if (revision.get() != token || !resumed) return@runOnUiThread
                     previewWidth = size.width; previewHeight = size.height
@@ -286,7 +285,7 @@ class ImageCameraActivity : WorkspaceActivity(), TextureView.SurfaceTextureListe
                 } ?: throw IOException("无法保存本次照片")
                 // Emit only after the output has closed successfully, while this
                 // session still owns publication of the parent's current photo.
-                if (photoAudit != null) Log.d("ImageCameraAudit", photoAudit.toString())
+                if (photoAudit != null) AppLog.d("ImageCameraAudit") { photoAudit.toString() }
             }
             runOnUiThread {
                 if (revision.get() == token && resumed) {
@@ -313,7 +312,7 @@ class ImageCameraActivity : WorkspaceActivity(), TextureView.SurfaceTextureListe
         val current = session ?: return
         session = null
         try { current.camera.release() }
-        catch (failure: RuntimeException) { Log.w("ImageStillCamera", "Camera service failed during release", failure) }
+        catch (failure: RuntimeException) { AppLog.w("ImageStillCamera", failure) { "Camera service failed during release" } }
     }
 
     override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {

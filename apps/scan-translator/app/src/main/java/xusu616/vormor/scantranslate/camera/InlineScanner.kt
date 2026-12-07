@@ -1,5 +1,6 @@
 package xusu616.vormor.scantranslate.camera
 
+import xusu616.vormor.scantranslate.AppLog
 import android.graphics.ImageFormat
 import android.graphics.SurfaceTexture
 import android.hardware.Camera
@@ -7,7 +8,6 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.Looper
 import android.os.SystemClock
-import android.util.Log
 import java.io.File
 import java.io.IOException
 import java.util.Locale
@@ -145,9 +145,9 @@ internal class InlineScanner(
                     if (isCurrent(session) && session.active && session.lastFrameAt == 0L)
                         fail(session, "扫描镜头没有返回预览帧，请退出后重新开始")
                 }, 3000)
-                Log.i(TAG, "Inline camera $cameraId ready ${size.width}x${size.height}, torch=$torch, captureInterval=${session.admission.intervalMillis}ms")
+                AppLog.i(TAG) { "Inline camera $cameraId ready ${size.width}x${size.height}, torch=$torch, captureInterval=${session.admission.intervalMillis}ms" }
             } catch (failure: RuntimeException) {
-                Log.e(TAG, "Camera setup failed", failure)
+                AppLog.e(TAG, failure) { "Camera setup failed" }
                 fail(session, "无法打开扫描镜头：${failure.message}")
             } catch (failure: IOException) {
                 fail(session, "无法连接扫描预览：${failure.message}")
@@ -271,15 +271,17 @@ internal class InlineScanner(
                     val saved = LatestScanCache(directory).write(metadata) {
                         bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
                     }
-                    saved.failures.forEach { Log.w(TAG, "Latest scan cache I/O failed", it) }
+                    saved.failures.forEach { AppLog.w(TAG, it) { "Latest scan cache I/O failed" } }
                     if (!saved.imageSaved || !saved.metadataSaved) {
                         // Cache failure still delivers this valid in-memory scan for OCR.
                         post(session) { onProgress("缓存未完整保存，正在识别本次扫描", image.width, session.acceptedFrames) }
                     }
                 } finally { bitmap.recycle() }
-                val retainedFps = if (elapsedMillis > 0) String.format(Locale.ROOT, "%.2f",
-                    session.acceptedFrames * 1000.0 / elapsedMillis) else "unmeasured"
-                Log.i(TAG, "Scan finished ${image.width}x${image.height}, segments=${image.segments}, elapsed=${elapsedMillis}ms, totalElapsed=${SystemClock.uptimeMillis() - session.openedAt}ms, captureInterval=${session.admission.intervalMillis}ms, retainedFps=$retainedFps, received=${session.receivedFrames}, admitted=${session.admittedFrames}, processed=${session.processedFrames}, accepted=${session.acceptedFrames}, extractCount=$extractCount, reusedRejectedCount=$reusedRejectedCount, matchTotal=${session.matchingMillis}ms, matchMax=${session.maximumMatchMillis}ms, lastMatch=${session.lastMatchMessage}")
+                AppLog.i(TAG) {
+                    val retainedFps = if (elapsedMillis > 0) String.format(Locale.ROOT, "%.2f",
+                        session.acceptedFrames * 1000.0 / elapsedMillis) else "unmeasured"
+                    "Scan finished ${image.width}x${image.height}, segments=${image.segments}, elapsed=${elapsedMillis}ms, totalElapsed=${SystemClock.uptimeMillis() - session.openedAt}ms, captureInterval=${session.admission.intervalMillis}ms, retainedFps=$retainedFps, received=${session.receivedFrames}, admitted=${session.admittedFrames}, processed=${session.processedFrames}, accepted=${session.acceptedFrames}, extractCount=$extractCount, reusedRejectedCount=$reusedRejectedCount, matchTotal=${session.matchingMillis}ms, matchMax=${session.maximumMatchMillis}ms, lastMatch=${session.lastMatchMessage}"
+                }
                 cameraHandler.post {
                     if (isCurrent(session) && !session.terminal) {
                         session.terminal = true
@@ -330,7 +332,7 @@ internal class InlineScanner(
         val source = session.camera ?: return
         try { source.addCallbackBuffer(bytes) }
         catch (failure: RuntimeException) {
-            Log.e(TAG, "Camera rejected its callback buffer", failure)
+            AppLog.e(TAG, failure) { "Camera rejected its callback buffer" }
             fail(session, "扫描镜头无法继续返回图像，请重新开始")
         }
     }
@@ -338,7 +340,7 @@ internal class InlineScanner(
     private fun processingFailure(session: Session, failure: RuntimeException) {
         // Internal errors are recorded and terminate this session, never replaced by
         // guessed pixels or an automatic retry that could corrupt the text strip.
-        Log.e(TAG, "Scan frame processing failed", failure)
+        AppLog.e(TAG, failure) { "Scan frame processing failed" }
         val message = if (failure is ScanCapacityException)
             "本次扫描图像过大，请缩短扫描行后重试"
         else "扫描图像处理失败，请重新开始（${failure.javaClass.simpleName}）"
@@ -363,13 +365,13 @@ internal class InlineScanner(
         val opened = session.camera ?: return
         session.camera = null
         try { opened.setPreviewCallbackWithBuffer(null); opened.stopPreview() }
-        catch (failure: RuntimeException) { Log.w(TAG, "镜头已断开，继续释放", failure) }
+        catch (failure: RuntimeException) { AppLog.w(TAG, failure) { "镜头已断开，继续释放" } }
         finally {
             try { opened.release() }
             catch (failure: RuntimeException) {
                 // A dead camera server may reject native release too. The session
                 // relinquished its handle above; failure delivery/teardown must finish.
-                Log.w(TAG, "相机服务已断开，释放本地镜头引用", failure)
+                AppLog.w(TAG, failure) { "相机服务已断开，释放本地镜头引用" }
             }
         }
     }

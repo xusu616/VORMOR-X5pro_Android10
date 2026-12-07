@@ -7,10 +7,15 @@ object ReleaseUpdatePolicy {
     private val tagPattern = Regex("scan-translator-v[0-9]+\\.[0-9]+\\.[0-9]+(?:-[A-Za-z0-9][A-Za-z0-9.-]*)?")
 
     fun isTranslatorTag(tag: String): Boolean = tagPattern.matches(tag)
+    fun isAtomGitTranslatorTag(tag: String): Boolean = isTranslatorTag(tag) ||
+        isTranslatorTag(TAG_PREFIX + tag.removePrefix("v"))
     fun isPrereleaseTag(tag: String): Boolean = tag.removePrefix(TAG_PREFIX).contains('-')
 
-    fun validateManifest(manifest: ReleaseUpdateManifest, tag: String, installed: UpdatePackageIdentity) {
-        if (!isTranslatorTag(tag) || tag != TAG_PREFIX + manifest.versionName) {
+    fun validateManifest(manifest: ReleaseUpdateManifest, tag: String, installed: UpdatePackageIdentity,
+                         source: ReleaseSource = ReleaseSource.GITHUB) {
+        val matchesTag = tag == TAG_PREFIX + manifest.versionName || source == ReleaseSource.ATOMGIT &&
+            (tag == manifest.versionName || tag == "v" + manifest.versionName)
+        if (!matchesTag || !(isTranslatorTag(tag) || source == ReleaseSource.ATOMGIT && isAtomGitTranslatorTag(tag))) {
             throw BackendException("译笔标签与清单 versionName 不一致")
         }
         if (manifest.packageName != installed.packageName) throw BackendException("更新清单包名与当前译笔不一致")

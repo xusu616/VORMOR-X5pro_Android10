@@ -1,8 +1,8 @@
 package xusu616.vormor.scantranslate.service
 
+import xusu616.vormor.scantranslate.AppLog
 import android.os.Handler
 import android.os.Looper
-import android.util.Log
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -146,7 +146,7 @@ class RootScanMonitor(
         try {
             process.outputStream.close()
         } catch (failure: IOException) {
-            Log.d(TAG, "Owned Root control pipe was already closed", failure)
+            AppLog.d(TAG, failure) { "Owned Root control pipe was already closed" }
         }
         process.destroy()
     }

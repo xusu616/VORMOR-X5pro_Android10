@@ -3,7 +3,6 @@ package xusu616.vormor.scantranslate
 import android.app.Activity
 import android.app.Application
 import android.os.Bundle
-import android.util.Log
 import android.widget.Toast
 import xusu616.vormor.scantranslate.service.RootStatusBarController
 
@@ -13,6 +12,7 @@ class TranslatorApp : Application(), Application.ActivityLifecycleCallbacks {
     private var statusBar: RootStatusBarController? = null
     override fun onCreate() {
         super.onCreate()
+        AppLog.configure(xusu616.vormor.scantranslate.config.DiagnosticSettingsStore(this).load())
         registerActivityLifecycleCallbacks(this)
         ScanSignal.addRootListener(::holdStatusBar)
     }
@@ -36,7 +36,7 @@ class TranslatorApp : Application(), Application.ActivityLifecycleCallbacks {
         if (!ScanSignal.rootAuthorized || statusBar != null ||
             !usesImmersiveWorkspace(activity)) return
         statusBar = RootStatusBarController(this) { message ->
-            Log.w("RootStatusBar", message)
+            AppLog.w("RootStatusBar") { message }
             Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         }.also { it.start() }
     }

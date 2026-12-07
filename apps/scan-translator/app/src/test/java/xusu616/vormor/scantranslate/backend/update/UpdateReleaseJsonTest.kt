@@ -31,6 +31,18 @@ class UpdateReleaseJsonTest {
         assertTrue(parsed.releases.none { it.prerelease })
     }
 
+    @Test fun acceptsThePublishedBareAtomGitVersionAndPreservesItsDownloadTag() {
+        val parsed = UpdateReleaseJson.atomGitReleases("""[
+            {"tag_name":"0.3.4","release_status":"latest","prerelease":false,
+             "assets":[{"name":"update-manifest.json"},{"name":"VORMOR-ScanTranslator-0.3.4.apk"}]},
+            {"tag_name":"v0.3.5-rc1","prerelease":false,"assets":[]},
+            {"tag_name":"android10-boot-fixes-20261207","assets":[]}
+        ]""", repository)
+        assertEquals(listOf("0.3.4", "v0.3.5-rc1"), parsed.releases.map { it.tag })
+        assertEquals(repository.attachment("0.3.4", "update-manifest.json"), parsed.releases[0].assets[0].url)
+        assertTrue(parsed.releases[1].prerelease)
+    }
+
     @Test fun allDocumentedAtomGitPrereleaseSignalsAreRetained() {
         val parsed = UpdateReleaseJson.atomGitReleases("""[
             {"tag_name":"scan-translator-v0.3.4-rc1","prerelease":false,"assets":[]},

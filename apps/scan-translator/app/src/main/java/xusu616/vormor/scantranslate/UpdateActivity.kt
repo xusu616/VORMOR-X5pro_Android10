@@ -217,7 +217,8 @@ class UpdateActivity : WorkspaceActivity() {
                     "可更新到 ${found.manifest.versionName} (${found.manifest.versionCode})\n来源：${found.source.label}\n大小：${sizeLabel(found.manifest.bytes)}"
                 found.manifest.versionCode == checked.installed.versionCode ->
                     "已验证发布与当前版本相同。\n可手动下载同版本 APK 并覆盖安装。\n来源：${found.source.label}"
-                else -> "服务器版本低于当前版本，禁止降级。"
+                else -> "${found.source.label} 的发布版本 ${found.manifest.versionName} (${found.manifest.versionCode})" +
+                    "低于当前 ${checked.installed.versionName} (${checked.installed.versionCode})，禁止降级。"
             }
             checked.sources.forEach { scan ->
                 logs.add("${scan.source.label}：${scan.messages.joinToString("\n")}")

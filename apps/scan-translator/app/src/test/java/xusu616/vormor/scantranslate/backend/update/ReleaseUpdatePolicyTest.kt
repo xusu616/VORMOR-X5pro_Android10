@@ -26,6 +26,24 @@ class ReleaseUpdatePolicyTest {
         assertNull(ReleaseUpdatePolicy.highest(emptyList()))
     }
 
+    @Test fun bareVersionTagsAreRestrictedToAtomGitAndMustMatchTheManifest() {
+        listOf("0.3.0", "v0.3.0", "scan-translator-v0.3.0").forEach { tag ->
+            assertTrue(ReleaseUpdatePolicy.isAtomGitTranslatorTag(tag))
+            ReleaseUpdatePolicy.validateManifest(manifest(), tag, installed, ReleaseSource.ATOMGIT)
+        }
+        listOf("ROM-v0.3.0", "0.3.0/ROM", "latest").forEach {
+            assertFalse(ReleaseUpdatePolicy.isAtomGitTranslatorTag(it))
+        }
+        listOf(ReleaseSource.GITHUB, ReleaseSource.GITLAB).forEach { source ->
+            assertThrows(BackendException::class.java) {
+                ReleaseUpdatePolicy.validateManifest(manifest(), "0.3.0", installed, source)
+            }
+        }
+        assertThrows(BackendException::class.java) {
+            ReleaseUpdatePolicy.validateManifest(manifest(), "0.3.1", installed, ReleaseSource.ATOMGIT)
+        }
+    }
+
     @Test fun identicalMirrorsAreAcceptedButDifferentHighestArtifactsAreRejected() {
         val github = candidate(manifest())
         val gitlab = github.copy(source = ReleaseSource.GITLAB)

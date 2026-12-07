@@ -1,5 +1,6 @@
 package xusu616.vormor.scantranslate.backend
 
+import xusu616.vormor.scantranslate.AppLog
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
@@ -137,7 +138,7 @@ internal class LocalSpeechModel(private val context: Context,
         try { release() } finally {
             for (cache in importCaches.values) {
                 if (!cache.deleteOwnedDirectory()) {
-                    android.util.Log.w("LocalSpeechModel", "Unable to remove owned model import cache")
+                    AppLog.w("LocalSpeechModel") { "Unable to remove owned model import cache" }
                 }
             }
             importCaches.clear()

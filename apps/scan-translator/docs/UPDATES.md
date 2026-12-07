@@ -15,13 +15,15 @@
 - “同时核对 GitHub / GitLab”仍只用两个独立线程检查原来两个来源，再选有效清单中最高的 `versionCode`。
 - 可选单一来源，也可选“GitHub 优先，GitLab 备用”或反向备用。备用模式只有首选来源没有取得有效清单时才请求第二源；它不比较两个可用来源的版本。
 - 默认排除预发布；启用后接受 GitHub 的 `prerelease` 标记和译笔版本标签的 `-rc1`、`-beta` 等后缀。GitLab 尚未到发布时间的 `upcoming_release` 不参与更新。
-- 只接受 `scan-translator-v<versionName>`，例如 `scan-translator-v0.3.0`。ROM、镜像和其他应用的标签不参与选择。
+- GitHub/GitLab 只接受 `scan-translator-v<versionName>`，例如 `scan-translator-v0.3.0`。AtomGit 自 0.3.5 起也接受与清单版本完全一致的 `0.3.5`、`v0.3.5`。ROM 和镜像标签不参与选择；仍须校验译笔包名及签名。
 - 版本比较使用整数 `versionCode`，不使用 Release 日期或字符串版本名。两源同一最高 `versionCode` 的清单内容不同会停止选择，并提示改选单源核对。
 - 一个来源失败时，仍可使用另一来源的有效结果；页面和“查看本次日志”会明确显示失败来源，不将失败当成“已经最新”。
 
 每次请求按 100 条分页，最多完整读取 1000 条 Release。若仍有下一页，该来源会报告“检查未完成”，不会用截断列表判断最高版本。列表响应限制为 2 MiB，单份更新清单限制为 16 KiB。
 
-AtomGit 按公开列表中的标签和附件名称构造官方匿名下载地址，不使用易过期的临时附件链接。`release_status` 是平台的最新/预发布标记，不要求它等于 `published`；同时保留 `prerelease=true`、`release_status=pre` 和标签后缀三个预发布信号。只检查本项目 `scan-translator-v…` 标签，ROM 的 boot Release 不参与译笔 APK 更新。
+AtomGit 按公开列表中的标签和附件名称构造官方匿名下载地址，不使用易过期的临时附件链接。`release_status` 是平台的最新/预发布标记，不要求它等于 `published`；同时保留 `prerelease=true`、`release_status=pre` 和标签后缀三个预发布信号。每个 Release 必须同时上传 APK 和 `update-manifest.json`；单独上传 APK 不能成为有效更新。
+
+0.3.4 客户端只识别专用前缀标签。在 AtomGit 使用纯版本号标签时，需要先手动覆盖安装 0.3.5，或把该发布清单的 HTTPS 地址填入“仅固定清单”。国内发布缺少清单或标签未识别时，国内优先模式会继续检查备用源；如果备用源只发布了更旧版本，界面会显示该来源版本较低，不代表 AtomGit 上的 APK 自身版本较低。
 
 固定清单沿用下文所有 APK 身份字段，另要求 `apkUrl` 为无内嵌用户名/密码、无片段的 HTTPS 地址。可选 `releaseUrl` 指向说明页面；缺省时“查看发布页面”打开清单地址。可选布尔字段 `prerelease` 标记预发布，版本名的预发布后缀仍会生效。下载主机可以与清单主机不同，所有跳转仍要求 HTTPS；安装前继续核对实际 APK 的字节数、哈希、包名、版本和当前签名。
 

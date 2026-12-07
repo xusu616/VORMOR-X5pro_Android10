@@ -14,7 +14,6 @@ import android.widget.EditText
 import android.widget.HorizontalScrollView
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.PopupMenu
 import android.widget.ScrollView
 import android.widget.FrameLayout
 import android.widget.Toast
@@ -102,16 +101,15 @@ class MenuActivity : Activity() {
             else try { icon.setImageDrawable(packageManager.getActivityIcon(shortcut.component())) }
             catch (_: android.content.pm.PackageManager.NameNotFoundException) { card.contentDescription = "${shortcut.label}（目标应用不可用）" }
             card.setOnLongClickListener {
-                PopupMenu(android.view.ContextThemeWrapper(this, R.style.WordPopupTheme), card).apply {
-                    menu.add("编辑").setOnMenuItemClickListener { edit(shortcut); true }
-                    menu.add("删除").setOnMenuItemClickListener {
+                IconActionsPopup.show(this, card, listOf(
+                    "编辑" to { edit(shortcut) },
+                    "删除" to {
                         Ui.showDialog(AlertDialog.Builder(this@MenuActivity).setMessage("删除菜单里的“${shortcut.label}”快捷方式？")
                             .setPositiveButton("删除") { _, _ -> store.remove(shortcut.id); releaseUnusedIconGrants(); render() }
                             .setNegativeButton("取消", null))
-                        true
                     }
-                    setOnDismissListener { Ui.immersive(this@MenuActivity) }
-                }.show(); true
+                ))
+                true
             }
         }
         builtInTile("添加快捷方式", android.R.drawable.ic_input_add, R.drawable.menu_line_add) { edit(null) }
@@ -234,7 +232,7 @@ class MenuActivity : Activity() {
             val uri = Uri.parse(value)
             if (contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }) {
                 try { contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-                catch (_: SecurityException) { android.util.Log.d("Menu", "图标读取授权已由提供方撤销") }
+                catch (_: SecurityException) { AppLog.d("Menu") { "图标读取授权已由提供方撤销" } }
             }
             store.forgetIconGrant(value)
         }

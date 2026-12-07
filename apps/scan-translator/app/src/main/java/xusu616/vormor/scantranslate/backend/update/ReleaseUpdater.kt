@@ -105,7 +105,7 @@ class ReleaseUpdater(context: Context) : Closeable {
                         if (manifestAssets.size != 1) throw BackendException("须有且只有一个 update-manifest.json 附件")
                         val manifestAddress = UpdateReleaseJson.checkedAssetUrl(source, manifestAssets.single().url)
                         val manifest = UpdateReleaseJson.manifest(client.read(URL(manifestAddress), MAX_MANIFEST_BYTES))
-                        ReleaseUpdatePolicy.validateManifest(manifest, release.tag, installed)
+                        ReleaseUpdatePolicy.validateManifest(manifest, release.tag, installed, source)
                         val apkAssets = release.assets.filter { it.name == manifest.apkName }
                         if (apkAssets.size != 1) throw BackendException("清单 APK 附件缺失或重复")
                         val apkAddress = UpdateReleaseJson.checkedAssetUrl(source, apkAssets.single().url)
@@ -120,7 +120,9 @@ class ReleaseUpdater(context: Context) : Closeable {
                 if (page == MAX_PAGES) throw BackendException("Release 超过 1000 条，检查未完成；不会用截断列表判断最新版本")
                 page++
             }
-            if (relevantCount == 0) messages.add("没有符合预发布设置的 scan-translator-v… 标签")
+            if (relevantCount == 0) messages.add(if (source == ReleaseSource.ATOMGIT)
+                "没有符合预发布设置的译笔版本标签（支持 scan-translator-v…、v… 或纯版本号）"
+                else "没有符合预发布设置的 scan-translator-v… 标签")
             if (candidates.isNotEmpty()) messages.add("已验证 ${candidates.size} 个译笔发布清单")
             return SourceScan(candidates, UpdateSourceReport(source, messages, candidates.size))
         } catch (failure: RequestCancelledException) {
@@ -149,7 +151,7 @@ class ReleaseUpdater(context: Context) : Closeable {
 
     fun download(candidate: UpdateCandidate, progress: (Long, Long) -> Unit): VerifiedUpdate {
         val installed = installedIdentity()
-        ReleaseUpdatePolicy.validateManifest(candidate.manifest, candidate.tag, installed)
+        ReleaseUpdatePolicy.validateManifest(candidate.manifest, candidate.tag, installed, candidate.source)
         if (candidate.manifest.versionCode < installed.versionCode) throw BackendException("服务器版本较旧，禁止降级")
         val client = createClient()
         var storage: UpdateDownloadStorage? = null

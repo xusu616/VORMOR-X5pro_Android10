@@ -1,5 +1,6 @@
 package xusu616.vormor.scantranslate.vocab
 
+import xusu616.vormor.scantranslate.AppLog
 import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
@@ -8,7 +9,6 @@ import android.database.sqlite.SQLiteException
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
-import android.util.Log
 import androidx.core.content.FileProvider
 import java.io.File
 import java.io.IOException
@@ -95,6 +95,6 @@ class VocabularyExportFiles(context: Context) {
     }
 
     private fun discard(file: File) {
-        if (!file.delete() && file.exists()) Log.w("VocabularyExport", "Unable to remove an owned export cache file")
+        if (!file.delete() && file.exists()) AppLog.w("VocabularyExport") { "Unable to remove an owned export cache file" }
     }
 }

@@ -1,10 +1,10 @@
 package xusu616.vormor.scantranslate.backend
 
+import xusu616.vormor.scantranslate.AppLog
 import java.io.Closeable
 import java.util.Base64
 import java.util.concurrent.atomic.AtomicInteger
 import android.os.SystemClock
-import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 import xusu616.vormor.scantranslate.config.ApiSettings
@@ -76,7 +76,7 @@ class AiClient(private val config: ApiSettings) : Closeable {
         val requestId = requestIds.incrementAndGet()
         val started = SystemClock.elapsedRealtime()
         // Record actual network calls only; never log keys, URLs, images or text.
-        Log.i("ScanTiming", "AI request start id=$requestId stage=$stage")
+        AppLog.i("ScanTiming") { "AI request start id=$requestId stage=$stage" }
         var completed = false
         try {
             val response = transport.post(endpoint, config.apiKey,
@@ -85,7 +85,7 @@ class AiClient(private val config: ApiSettings) : Closeable {
             completed = true
             return text
         } finally {
-            Log.i("ScanTiming", "AI request end id=$requestId stage=$stage elapsed=${SystemClock.elapsedRealtime() - started}ms completed=$completed")
+            AppLog.i("ScanTiming") { "AI request end id=$requestId stage=$stage elapsed=${SystemClock.elapsedRealtime() - started}ms completed=$completed" }
         }
     }
 
