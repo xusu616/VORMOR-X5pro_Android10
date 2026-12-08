@@ -1,4 +1,4 @@
-# M19_X6：音量上进入 Recovery 的 LK 候选修复 r1
+# M19_X6：音量上进入 Recovery 的 LK 修复 r1
 
 仅适用于本仓库核对过的 M19_X6 / MT6580。输入必须是 393216 字节的完整原 LK 分区，SHA-256 为 `202e84b307faf6712b70e7d5bb3c4fee7bd1410439f4cd7b324a94dcf3b59f71`。不能用于其他设备或不同 LK。
 
@@ -26,7 +26,7 @@ python scripts/build_lk_recovery_keys.py --source-lk 本人原lk.img --output-di
 python scripts/check_lk_recovery_keys.py --lk 本人原lk.img --candidate 新输出目录/LK-M19X6-volup-recovery-r1.img --output 新输出目录/OFFLINE-VALIDATION.json
 ```
 
-4 项主机构建边界测试通过；候选机器码与 Keystone 独立汇编完全一致，实际候选文件逐字节核对后，102 次离线 ARM 仿真通过。仿真不证明实机按键初始化、时序或启动链验签通过。真机验收另记，不能用此文中的主机验证代替。
+4 项主机构建边界测试通过；候选机器码与 Keystone 独立汇编完全一致，实际候选文件逐字节核对后，102 次离线 ARM 仿真通过。2026-12-07 主 LK 写入并完整读回校验后，设备正常进入 Android，ADB 恢复，Apps2SD 挂载状态为 ready，15 个译笔数据库与偏好文件逐字节未变。2026-12-08 用户反馈“lk完全可以用”；本次发布时设备未连接，无法独立核对用户操作的按键过程。验证记录区分用户反馈与直接观测。
 
 ## 验证顺序和回退
 
@@ -40,4 +40,4 @@ ADB 仍可用时，可在明确核对的目标上恢复原 LK 并读回校验。
 
 在当前 LK 的启动代码中，`0x13bb8` 对应 logo 检查门控（策略字段 `+0x14`），`0x283a8` 的镜像验签路径按配置检查 cust1/cust2、boot 或 recovery；未发现这些启动路径重新读取 LK 分区来校验自身。`boot_chk_2nd_loader` 的打印不代表 LK 正在执行自校验。
 
-上一级 preloader 是否接受修改后的 LK 是另一层问题。同设备既有 BROM 记录为 `SBC=false`；`SLA/DAA=false` 是下载认证状态，不能代替启动验签结论。原 LK 使用 512 字节 MTK 头，payload 后全为零，没有在此次补丁中删除或重算签名尾部。补丁不改变安全策略；是否通过完整启动链，以实际普通重启验收为准。
+上一级 preloader 是否接受修改后的 LK 是另一层问题。同设备既有 BROM 记录为 `SBC=false`；`SLA/DAA=false` 是下载认证状态，不能代替启动验签结论。原 LK 使用 512 字节 MTK 头，payload 后全为零，没有在此次补丁中删除或重算签名尾部。补丁不改变安全策略；主 LK 写入后普通启动已成功，未独立确定 preloader 是否可能选择了原样保留的 LK2。
