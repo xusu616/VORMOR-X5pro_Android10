@@ -4,6 +4,8 @@
 
 [GitHub Releases](https://github.com/xusu616/VORMOR-X5pro_Android10/releases) · [GitLab Releases](https://gitlab.com/xusu616/VORMOR-X5pro/-/releases)
 
+独立 [Wi-Fi 联网验证关闭模块](modules/m19x6-wifi-validation-off/README.md) 基于 AOSP Android 8.0+ 的系统设置接口，安装前检查兼容条件，支持恢复原配置。模块目录包含可直接安装的 ZIP、完整源码、许可证、打包脚本和测试，克隆仓库即可获取。
+
 独立扫描翻译应用：[译笔源码与使用说明](apps/scan-translator/README.md)。适配本机横屏与扫描键，Root 优先、无障碍备用，离线 OCR 模型可放 SD p3；已接入同一印刷文字行的连续取帧与分段拼接，真实滑扫仍需验收，未替代原厂流程。主界面可选“自动（中英互译）”；AI OCR 与自动翻译同时生效时默认合并为一次视觉请求，也可关闭切回分步。多个条带装入同一张图，不等于多次请求。视觉响应使用 `text`／`translation` JSON 字符串字段，无字时返回空字符串；应用拒绝空结果和占位内容，不展示或翻译它们。
 
 译笔的图片页已使用应用内拍照和本机镜头方向校正，裁切时只在首次载入把图片长轴对齐横屏长轴，保留整张图；拖动裁切、调整布局和页面恢复不会反复旋转。图片原文与译文默认并排，可在设置的“图片页文字显示方式”切换为分别显示。横向菜单已移除标题和操作提示，“添加快捷方式”始终位于最后。
