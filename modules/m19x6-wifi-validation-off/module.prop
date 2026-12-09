@@ -1,6 +1,0 @@
-id=m19x6_wifi_validation_off
-name=AOSP Network Validation Off
-version=1.1
-versionCode=2
-author=xusu616
-description=Skip AOSP Android 8.0+ Internet validation and captive portal login prompts. Checks system interfaces before installation. Action restores the original setting and disables the module. Disabling/removing also restores it after boot.
