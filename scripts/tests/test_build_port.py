@@ -118,7 +118,7 @@ class InputAndOutputTests(unittest.TestCase):
             source = folder / "wrong-boot.img"
             source.write_bytes(b"wrong device")
             output = folder / "output"
-            args = SimpleNamespace(configs=build_port.CONFIGS, base_boot=source, vendor_cil=None,
+            args = SimpleNamespace(configs=build_port.CONFIGS, base_boot=source, vendor_cil=None, internal_storage=False,
                                    magiskboot=folder / "tool", magiskboot_sha256=None, output_dir=output)
             with mock.patch.object(build_port, "run_tool") as tool:
                 with self.assertRaisesRegex(build_port.BuildError, "SHA-256 mismatch"):
@@ -218,6 +218,18 @@ class CpioAndPublicConfigTests(unittest.TestCase):
         source = build_port.config_file(build_port.CONFIGS, entry["source"]).read_text()
         self.assertEqual(1, source.count("    socket adbd seqpacket 660 system system\n"))
         self.assertNotIn("socket adbd stream", source)
+
+    def test_internal_storage_uses_emmc_without_calling_the_p3_gate(self):
+        _, overlay, _ = build_port.load_configs(build_port.CONFIGS, internal_storage=True)
+        payloads = {entry["path"]: build_port.CONFIGS / entry["source"]
+                    for entry in overlay["entries"] if entry["source"] is not None}
+        helper = payloads["android10-prepare-test.sh"].read_text()
+        self.assertNotIn("mmcblk1", helper)
+        self.assertNotIn("android10-apps2sd-mount.sh", helper)
+        fstab = payloads["fstab.android10-trial"].read_text()
+        self.assertIn("/dev/block/mmcblk0p23 /data ext4", fstab)
+        self.assertIn("/dev/block/mmcblk0p22 /cache ext4", fstab)
+        self.assertIn("PREINITDEVICE=mmcblk0p23\n", payloads[".backup/.magisk"].read_text())
 
     def test_cpio_retains_member_type_owner_and_contents(self):
         data = newc("directory", mode=0o040755, uid=1000, gid=2000)

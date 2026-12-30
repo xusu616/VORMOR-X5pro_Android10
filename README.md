@@ -4,6 +4,8 @@
 
 [GitHub Releases](https://github.com/xusu616/VORMOR-X5pro_Android10/releases) · [GitLab Releases](https://gitlab.com/xusu616/VORMOR-X5pro/-/releases)
 
+[Android 10 内置存储 boot](docs/android10-internal-storage.md) 支持用内置 `/data` 和 `/cache` 启动，可选的 Apps2SD 模块负责 SD p3。下文的 beta1 和 r3 安装步骤对应原 SD 镜像布局。
+
 独立扫描翻译应用：[译笔源码与使用说明](apps/scan-translator/README.md)。适配本机横屏与扫描键，Root 优先、无障碍备用，离线 OCR 模型可放 SD p3；已接入同一印刷文字行的连续取帧与分段拼接，真实滑扫仍需验收，未替代原厂流程。主界面可选“自动（中英互译）”；AI OCR 与自动翻译同时生效时默认合并为一次视觉请求，也可关闭切回分步。多个条带装入同一张图，不等于多次请求。视觉响应使用 `text`／`translation` JSON 字符串字段，无字时返回空字符串；应用拒绝空结果和占位内容，不展示或翻译它们。
 
 译笔的图片页已使用应用内拍照和本机镜头方向校正，裁切时只在首次载入把图片长轴对齐横屏长轴，保留整张图；拖动裁切、调整布局和页面恢复不会反复旋转。图片原文与译文默认并排，可在设置的“图片页文字显示方式”切换为分别显示。横向菜单已移除标题和操作提示，“添加快捷方式”始终位于最后。
@@ -31,7 +33,7 @@ SD p3 上的中英量化 TTS 模型已完成 ARMv7 实机短句合成：probe �
 - 2026-12-07 启动兼容修复已补齐 Android 10 Cgroup 注册表，并用数字账号修正旧 init 启动 gpu/llkd 的失败；真机仍使用 Mali-400 硬件渲染。构建方式与内核能力限制见 [运行时兼容说明](docs/android10-runtime-compat.md)。
 - 2026-12-07 r3 boot 为已配置的 Apps2SD 增加 ROM 存储门控，禁用 Magisk 挂载模块后 p3 仍在应用扫描前挂载；配置方式和回退要求见 [Apps2SD 说明](docs/apps2sd-external-mount.md)。本机音量键进入 Recovery 的 LK 限制及安全模式行为见 [按键说明](docs/recovery-buttons.md)。
 - 尚未全面验证扫描头、蓝牙、所有无线连接、扬声器实际输出和长期运行。
-- 原 Android 8.1 应用数据不会自动迁移到新系统。新系统的 data/cache 位于独立 SD 镜像，**必须保留 SD 卡**。
+- 原 Android 8.1 应用数据不会自动迁移到新系统。使用 beta1 或 r3 的 SD 镜像布局时，**必须保留 SD 卡**。
 
 ## 底包、硬件和固定配置
 

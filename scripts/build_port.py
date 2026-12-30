@@ -185,10 +185,17 @@ def cpio_members(data: bytes) -> dict:
     raise BuildError("CPIO trailer is missing")
 
 
-def load_configs(root: Path):
+def load_configs(root: Path, internal_storage: bool = False):
     profile = json.loads((root / "profile.json").read_text(encoding="utf-8"))
     overlay = json.loads((root / "overlay.json").read_text(encoding="utf-8"))
     system = json.loads((root / "system.json").read_text(encoding="utf-8"))
+    if internal_storage:
+        replacements = json.loads((root / "internal-storage/overlay.json").read_text(encoding="utf-8"))
+        for entry in overlay["entries"]:
+            if entry["path"] in replacements:
+                entry.update(replacements.pop(entry["path"]))
+        if replacements:
+            raise BuildError(f"Internal storage overlay has no matching base entries: {sorted(replacements)}")
     names = set()
     for entry in overlay["entries"]:
         name = entry["path"]
@@ -218,7 +225,7 @@ def run_tool(command: list[str], cwd: Path, log: Path) -> subprocess.CompletedPr
 
 
 def build_boot(args) -> Path:
-    profile, overlay, _ = load_configs(args.configs)
+    profile, overlay, _ = load_configs(args.configs, args.internal_storage)
     base = args.base_boot.resolve()
     check_hash(base, profile["base_boot_sha256"])
     if args.vendor_cil is not None:
@@ -544,6 +551,8 @@ def parser():
             command.add_argument("--base-boot", type=Path, required=True)
             command.add_argument("--magiskboot", type=Path, required=True)
             command.add_argument("--magiskboot-sha256")
+            command.add_argument("--internal-storage", action="store_true",
+                                 help="Use the provisioned internal Android 10 userdata and cache partitions")
             command.add_argument("--vendor-cil", type=Path, help="Optionally verify your vendor CIL against this profile")
         else:
             command.add_argument("--phh-system", type=Path, required=True, help="Checked v222 stock .img.xz, sparse .img, or raw .img")
