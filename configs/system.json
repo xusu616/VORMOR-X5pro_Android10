@@ -32,6 +32,9 @@
   "text_patches": [
     "/etc/init/init.legacy-gsi.rc",
     "/etc/init/apex-setup.rc",
+    "/etc/init/gpuservice.rc",
+    "/etc/init/llkd.rc",
+    "/etc/init/llkd-debuggable.rc",
     "/etc/prop.default"
   ],
   "removed": [

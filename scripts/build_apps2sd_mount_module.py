@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generate an identity-checked Magisk mount module on the host only.
 
-The future, newly formatted p3 UUID must be supplied explicitly. No device is
+The UUID of the approved ext4 p3 must be supplied explicitly. No device is
 queried or changed by this generator, and no filesystem is created or repaired.
 Apps2SD must not install another startup mount script for the same partition.
 """
@@ -17,6 +17,10 @@ import uuid
 import zipfile
 
 MODULE_ID = "m19x6_apps2sd_mount"
+MODULE_VERSION = "1.1"
+MODULE_PROP = (f"id={MODULE_ID}\nname=M19_X6 identity-checked Apps2SD mount\n"
+               f"version={MODULE_VERSION}\nversionCode=2\nauthor=xusu616\n"
+               "description=Mount only the configured SD p3 and skip when the card is absent.\n")
 REPO = Path(__file__).resolve().parent.parent
 INSTALLER = REPO / "modules/m19x6-magisk-only/META-INF/com/google/android/update-binary"
 INSTALLER_SHA = "bcf4b1d9913f3af17755569c853e0b5a75b8005f6a18eb3f86dadcc0e968c29d"
@@ -25,7 +29,6 @@ POST_FS_DATA = r'''#!/system/bin/sh
 # Synchronous Magisk post-fs-data stage. This module is the only p3 mount owner.
 set -eu
 MODDIR=${0%/*}
-. "$MODDIR/identity.conf"
 PARTITION=/dev/block/mmcblk1p3
 MOUNTPOINT=/data/sdext2
 PARTSYS=/sys/block/mmcblk1/mmcblk1p3
@@ -75,8 +78,21 @@ fail() {
 # All external identity and ownership checks run before any block-state change.
 [ "$(/system/bin/getprop ro.hardware)" = mt6580 ] || fail 'Unexpected hardware'
 [ "$(/system/bin/getprop ro.build.version.sdk)" = 29 ] || fail 'Android 10 is required'
-[ "$(mount_source /data)" = /dev/block/loop7 ] || fail 'Expected isolated loop7 /data'
-[ -b "$PARTITION" ] || fail 'SD p3 block device is missing'
+case "$(mount_source /data)" in
+    /dev/block/loop7|/dev/block/mmcblk0p23) ;;
+    *) fail 'Expected Android 10 userdata on loop7 or internal p23' ;;
+esac
+if [ ! -b "$PARTITION" ]; then
+    /system/bin/setprop sys.apps2sd.mount_state absent
+    echo 'SKIPPED: no SD p3 is available' >> "$MODDIR/mount.log"
+    exit 0
+fi
+if [ ! -f "$MODDIR/identity.conf" ]; then
+    /system/bin/setprop sys.apps2sd.mount_state unconfigured
+    echo 'SKIPPED: no approved SD identity is configured' >> "$MODDIR/mount.log"
+    exit 0
+fi
+. "$MODDIR/identity.conf"
 [ "$(/system/bin/cat /sys/block/mmcblk1/device/cid)" = "$EXPECTED_CID" ] || fail 'SD CID mismatch'
 [ "$(/system/bin/cat /sys/block/mmcblk1/size)" = "$EXPECTED_DISK_SECTORS" ] || fail 'SD capacity mismatch'
 [ "$(/system/bin/cat "$PARTSYS/start")" = "$EXPECTED_START" ] || fail 'p3 start sector mismatch'
@@ -86,6 +102,12 @@ actual_uuid=$(/system/bin/blkid -c /dev/null -w /dev/null -s UUID -o value "$PAR
 actual_type=$(/system/bin/blkid -c /dev/null -w /dev/null -s TYPE -o value "$PARTITION") || fail 'Could not read p3 filesystem type'
 [ "$actual_type" = ext4 ] || fail 'p3 is not ext4'
 [ ! -L "$MOUNTPOINT" ] || fail 'Mountpoint is a symbolic link'
+if [ "$(/system/bin/getprop sys.apps2sd.mount_owner)" = rom ]; then
+    [ "$(mount_source "$MOUNTPOINT")" = "$PARTITION" ] || fail 'ROM storage owner has an unexpected mount source'
+    [ "$(/system/bin/getprop sys.apps2sd.mount_state)" = ready ] || fail 'ROM storage owner is not ready'
+    echo 'READY: matching p3 is already managed by ROM bootstrap' >> "$MODDIR/mount.log"
+    exit 0
+fi
 if mount_source "$MOUNTPOINT" >/dev/null; then
     fail 'Mountpoint already has another mount owner'
 fi
@@ -150,7 +172,7 @@ def validate_identity(cid: str, start: int, sectors: int, disk: int,
         raise ValueError("p3 geometry must be positive and lie inside the SD capacity")
     parsed = uuid.UUID(filesystem_uuid)
     if parsed.int == 0:
-        raise ValueError("A nonzero, explicit UUID from the newly formatted p3 is required")
+        raise ValueError("A nonzero, explicit UUID from the approved ext4 p3 is required")
     return {"cid": cid.lower(), "start_sector": start, "sectors": sectors,
             "disk_sectors": disk, "uuid": str(parsed), "partition": "mmcblk1p3",
             "mountpoint": "/data/sdext2", "filesystem": "ext4"}
@@ -174,9 +196,7 @@ def generate(directory: Path, identity: dict, installer: Path = INSTALLER) -> Pa
             f"EXPECTED_DISK_SECTORS={checked['disk_sectors']}\n"
             f"EXPECTED_UUID={checked['uuid']}\n")
     files = {
-        "module.prop": (f"id={MODULE_ID}\nname=M19_X6 identity-checked Apps2SD mount\n"
-                        "version=1.0\nversionCode=1\nauthor=xusu616\n"
-                        "description=Mount only the configured SD p3 before package startup. No formatting or application-data changes.\n"),
+        "module.prop": MODULE_PROP,
         "identity.conf": conf,
         "post-fs-data.sh": POST_FS_DATA,
         "customize.sh": CUSTOMIZE,
@@ -191,20 +211,19 @@ def generate(directory: Path, identity: dict, installer: Path = INSTALLER) -> Pa
     (directory / "META-INF/com/google/android/update-binary").write_bytes(installer_bytes)
     readme = (
         "This generated module contains this SD identity and should remain private.\n"
-        "Supply only the UUID read after the explicitly authorized p3 format.\n"
+        "Supply the current UUID read from the approved ext4 p3.\n"
         "Install from Magisk, after disabling Apps2SD's own startup mount method.\n"
         "Synchronous module post-fs-data runs after global post-fs-data.d scripts.\n"
         "A mismatch returns immediately and leaves p3 block read-only.\n"
         "A mount failure restores p3 read-only if this module can safely release it.\n"
         "No application linking, migration, fsck, formatting, or reboot is performed.\n"
-        "If linked applications depend on p3, init must gate package startup on\n"
-        "sys.apps2sd.mount_state=ready; a module alone cannot override Magisk's\n"
-        "post-fs-data timeout. Do not enable competing legacy startup scripts.\n"
+        "Keep apps needed for startup on internal storage. Apps linked to p3 may\n"
+        "be unavailable when it is absent or the Magisk startup timeout is reached.\n"
         "Disable/remove this module and reboot to stop its mount on the next boot.\n"
     )
     (directory / "USAGE.txt").write_text(readme, encoding="utf-8", newline="\n")
     (directory / "identity.json").write_text(json.dumps(checked, indent=2) + "\n", encoding="utf-8")
-    archive = directory / "M19X6-Apps2SD-identity-mount-v1.0.zip"
+    archive = directory / f"M19X6-Apps2SD-identity-mount-v{MODULE_VERSION}.zip"
     names = sorted([*files, "META-INF/com/google/android/update-binary"])
     with zipfile.ZipFile(archive, "x", compression=zipfile.ZIP_DEFLATED) as z:
         for name in names:
@@ -227,7 +246,7 @@ def main():
     parser.add_argument("--p3-sectors", required=True, type=int)
     parser.add_argument("--sd-sectors", required=True, type=int)
     parser.add_argument("--filesystem-uuid", required=True,
-                        help="Actual new UUID after the authorized p3 format")
+                        help="Current ext4 UUID of the approved SD p3")
     parser.add_argument("--output-dir", required=True, type=Path)
     args = parser.parse_args()
     identity = validate_identity(args.sd_cid, args.p3_start_sector, args.p3_sectors,

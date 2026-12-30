@@ -2,6 +2,7 @@
 from pathlib import Path
 import hashlib
 import io
+import json
 import lzma
 import os
 import struct
@@ -14,6 +15,7 @@ import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import build_port
+import build_cgroup_compat
 
 
 def sparse_image(chunks, blocks, checksum=0, minor=0):
@@ -116,7 +118,7 @@ class InputAndOutputTests(unittest.TestCase):
             source = folder / "wrong-boot.img"
             source.write_bytes(b"wrong device")
             output = folder / "output"
-            args = SimpleNamespace(configs=build_port.CONFIGS, base_boot=source, vendor_cil=None,
+            args = SimpleNamespace(configs=build_port.CONFIGS, base_boot=source, vendor_cil=None, internal_storage=False,
                                    magiskboot=folder / "tool", magiskboot_sha256=None, output_dir=output)
             with mock.patch.object(build_port, "run_tool") as tool:
                 with self.assertRaisesRegex(build_port.BuildError, "SHA-256 mismatch"):
@@ -181,6 +183,54 @@ class InputAndOutputTests(unittest.TestCase):
 
 
 class CpioAndPublicConfigTests(unittest.TestCase):
+    def test_gpu_and_llkd_keep_their_android10_account_ids(self):
+        gpu = "service gpu /system/bin/gpuservice\n    user gpu_service\n    group graphics\n"
+        fixed = build_port.patch_init_service_accounts("/etc/init/gpuservice.rc", gpu)
+        self.assertEqual(gpu.replace("user gpu_service", "user 1072"), fixed)
+        llkd = "service llkd-1 /system/bin/llkd\n    user llkd\n    group llkd readproc\n    capabilities KILL IPC_LOCK\n"
+        fixed = build_port.patch_init_service_accounts("/etc/init/llkd-debuggable.rc", llkd)
+        self.assertEqual(llkd.replace("user llkd", "user 1070").replace("group llkd", "group 1070"), fixed)
+        with self.assertRaises(build_port.BuildError):
+            build_port.patch_init_service_accounts("/etc/init/gpuservice.rc", "user root\n")
+
+    def test_cgroup_registry_is_initialized_before_first_apex_process(self):
+        build_port.load_configs(build_port.CONFIGS)
+        source = (build_port.CONFIGS / "ramdisk/init.android10-trial.rc").read_text()
+        self.assertLess(source.index("/android10-cgroup-compat /android10-cgroups.bin"),
+                        source.index("/system/bin/apexd --bootstrap"))
+
+    def test_cgroup_template_matches_android10_reader_abi(self):
+        config = build_port.CONFIGS / "compat/cgroups.json"
+        generated = build_cgroup_compat.descriptor_template(json.loads(config.read_text()))
+        self.assertEqual((build_port.CONFIGS / "ramdisk/android10-cgroups.bin").read_bytes(), generated)
+        version, count = struct.unpack_from("<II", generated)
+        self.assertEqual((1, 7), (version, count))
+        self.assertEqual(8 + count * 56, len(generated))
+        records = [struct.unpack_from("<II16s32s", generated, 8 + index * 56) for index in range(count)]
+        self.assertTrue(all(record[1] == 0 for record in records))
+        self.assertIn(b"memory", [record[2].rstrip(b"\0") for record in records])
+
+    def test_adb_auth_socket_matches_android10_framework(self):
+        _, overlay, _ = build_port.load_configs(build_port.CONFIGS)
+        entry = next(item for item in overlay["entries"] if item["path"] == "init.usb.rc")
+        self.assertEqual("change", entry["operation"])
+        self.assertEqual((0o100750, 0, 0), (entry["mode"], entry["uid"], entry["gid"]))
+        source = build_port.config_file(build_port.CONFIGS, entry["source"]).read_text()
+        self.assertEqual(1, source.count("    socket adbd seqpacket 660 system system\n"))
+        self.assertNotIn("socket adbd stream", source)
+
+    def test_internal_storage_uses_emmc_without_calling_the_p3_gate(self):
+        _, overlay, _ = build_port.load_configs(build_port.CONFIGS, internal_storage=True)
+        payloads = {entry["path"]: build_port.CONFIGS / entry["source"]
+                    for entry in overlay["entries"] if entry["source"] is not None}
+        helper = payloads["android10-prepare-test.sh"].read_text()
+        self.assertNotIn("mmcblk1", helper)
+        self.assertNotIn("android10-apps2sd-mount.sh", helper)
+        fstab = payloads["fstab.android10-trial"].read_text()
+        self.assertIn("/dev/block/mmcblk0p23 /data ext4", fstab)
+        self.assertIn("/dev/block/mmcblk0p22 /cache ext4", fstab)
+        self.assertIn("PREINITDEVICE=mmcblk0p23\n", payloads[".backup/.magisk"].read_text())
+
     def test_cpio_retains_member_type_owner_and_contents(self):
         data = newc("directory", mode=0o040755, uid=1000, gid=2000)
         data += newc("directory/file", b"payload", uid=1000, gid=2000)

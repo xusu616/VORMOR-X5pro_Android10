@@ -16,6 +16,9 @@ on early-fs
     # PHH's existing post-fs cleanup occurs after this bootstrap phase.
     export LD_PRELOAD :
     write /dev/kmsg "android10-trial8: legacy preload cleared before APEX"
+    # Legacy init mounts cgroups but cannot create Android 10's runtime registry.
+    exec u:r:su:s0 root root -- /android10-cgroup-compat /android10-cgroups.bin
+    restorecon_recursive /dev/cgroup_info
     write /dev/kmsg "android10-trial8: before APEX bootstrap"
     exec -- /system/bin/apexd --bootstrap
     write /dev/kmsg "android10-trial8: APEX bootstrap exec returned"

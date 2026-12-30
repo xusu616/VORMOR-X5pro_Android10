@@ -1,0 +1,14 @@
+{
+  ".backup/.magisk": {
+    "source": "internal-storage/magisk-config",
+    "sha256": "9238dd7d43ef9277f1743c466b4752834e8a1a5fe8c2bcb453a840dc33906a19"
+  },
+  "android10-prepare-test.sh": {
+    "source": "internal-storage/android10-prepare-test.sh",
+    "sha256": "55e792ec6d551cd3db54f798a82a7e132c215d491f67c1e2288e4b413b1b6bad"
+  },
+  "fstab.android10-trial": {
+    "source": "internal-storage/fstab.android10-trial",
+    "sha256": "fd2b5131e103ad32c5878bf7c6842c6c669d66dc3b2d346c3a5dd85b6568fa69"
+  }
+}
