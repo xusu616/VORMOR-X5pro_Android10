@@ -20,11 +20,11 @@ class MountModuleTests(unittest.TestCase):
         self.assertLess(prepare.index(mount_call), prepare.index('setprop sys.android10.test_storage_ready 1'))
         self.assertIn('apps2sd_config=/data/adb/vormor-storage', prepare)
         self.assertNotIn('/data/adb/modules/', prepare)
-        expected = MODULE.POST_FS_DATA.replace(
-            '# Synchronous Magisk post-fs-data stage. This module is the only p3 mount owner.',
-            '# ROM bootstrap mount for configured Apps2SD storage, before package scanning.').replace(
-                'MODDIR=${0%/*}', 'MODDIR=${1:?An explicit storage configuration directory is required}')
-        self.assertEqual(expected, (ramdisk / "android10-apps2sd-mount.sh").read_text())
+        rom_script = (ramdisk / "android10-apps2sd-mount.sh").read_text()
+        self.assertIn('[ "$(mount_source /data)" = /dev/block/loop7 ] || fail', rom_script)
+        identity_check = '[ "$(/system/bin/cat /sys/block/mmcblk1/device/cid)"'
+        self.assertEqual(MODULE.POST_FS_DATA.split(identity_check, 1)[1],
+                         rom_script.split(identity_check, 1)[1])
 
     def test_optional_module_does_not_mount_over_ready_rom_storage(self):
         script = MODULE.POST_FS_DATA
@@ -54,13 +54,21 @@ class MountModuleTests(unittest.TestCase):
         change = script.index('/system/bin/blockdev --setrw "$PARTITION"')
         for required in ("SD CID mismatch", "SD capacity mismatch", "p3 start sector mismatch",
                          "p3 length mismatch", "p3 UUID mismatch", "p3 is not ext4",
-                         "p3 is already mounted elsewhere", "Expected isolated loop7 /data"):
+                         "p3 is already mounted elsewhere", "Expected Android 10 userdata on loop7 or internal p23"):
             self.assertLess(script.index(required), change)
         self.assertEqual(script.count("--setrw"), 1)
         self.assertIn("PARTITION=/dev/block/mmcblk1p3", script)
         for forbidden in ("mkfs", "mke2fs", "fsck", "reboot", "--setrw /dev/block/mmcblk0",
                           "while true", "sleep ", "cp /data", "pm clear", "uninstall"):
             self.assertNotIn(forbidden, script)
+
+    def test_internal_userdata_can_boot_without_an_approved_card(self):
+        script = MODULE.POST_FS_DATA
+        self.assertIn('/dev/block/loop7|/dev/block/mmcblk0p23)', script)
+        load_identity = script.index('. "$MODDIR/identity.conf"')
+        for message in ('no SD p3 is available', 'no approved SD identity is configured'):
+            start = script.index(message)
+            self.assertLess(script.index('exit 0', start), load_identity)
 
     def test_uuid_mismatch_does_not_silently_accept_old_media(self):
         self.assertIn('[ "$actual_uuid" = "$EXPECTED_UUID" ] || fail', MODULE.POST_FS_DATA)
@@ -80,7 +88,9 @@ class MountModuleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             output = Path(temp) / "module"
             archive = MODULE.generate(output, self.identity())
+            self.assertEqual(archive.name, "M19X6-Apps2SD-identity-mount-v1.1.zip")
             with zipfile.ZipFile(archive) as z:
+                self.assertIn(b"version=1.1\n", z.read("module.prop"))
                 self.assertIn("post-fs-data.sh", z.namelist())
                 self.assertNotIn("service.sh", z.namelist())
                 self.assertEqual((z.getinfo("post-fs-data.sh").external_attr >> 16) & 0o777,
