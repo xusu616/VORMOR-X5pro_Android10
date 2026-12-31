@@ -1,0 +1,6 @@
+id=m19x6_public_sd
+name=M19_X6 Android 10 public SD storage
+version=1.0
+versionCode=1
+author=xusu616
+description=Register the checked FAT32 SD partition with Android vold. Apps2SD p3 stays separate.
