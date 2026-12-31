@@ -14,8 +14,10 @@ $kotlin = Split-Path (Split-Path $kotlinc -Parent) -Parent
 $stdlib = Join-Path $kotlin 'lib/kotlin-stdlib.jar'
 $java = (Get-Command java -ErrorAction Stop).Source
 
-if ([IO.File]::ReadAllText("$PSScriptRoot/assets/mount_sd.sh").Contains("`r")) {
-    throw 'The Android mount script must use LF line endings.'
+foreach ($script in (Get-ChildItem -LiteralPath "$PSScriptRoot/assets" -File -Filter '*.sh')) {
+    if ([IO.File]::ReadAllText($script.FullName).Contains("`r")) {
+        throw "$($script.Name) must use LF line endings."
+    }
 }
 if (Test-Path -LiteralPath $OutputDirectory) { throw 'Use a new output directory.' }
 $output = (New-Item -Path $OutputDirectory -ItemType Directory).FullName
@@ -24,7 +26,7 @@ $classes = Join-Path $output 'classes.jar'
 $resources = Join-Path $output 'resources.zip'
 $unsigned = Join-Path $output 'unsigned.apk'
 $aligned = Join-Path $output 'aligned.apk'
-$apk = Join-Path $output 'M19X6-Mount-SD-1.1.apk'
+$apk = Join-Path $output 'M19X6-Mount-SD-1.2.apk'
 
 & $java -cp "$kotlin/lib/*" org.jetbrains.kotlin.cli.jvm.K2JVMCompiler -no-stdlib -no-reflect `
     -jvm-target 1.8 -classpath "$androidJar;$stdlib" -d $classes "$PSScriptRoot/src/MountActivity.kt"
